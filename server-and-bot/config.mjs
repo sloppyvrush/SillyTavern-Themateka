@@ -165,7 +165,9 @@ export function loadConfig(overrides = {}) {
     ? ''
     : path.resolve(__dirname, String(env.GIT_KNOWN_HOSTS_PATH).trim());
   const defaultRemoteUrl =
-    ghSpec.owner && ghSpec.repo ? `git@github.com:${ghSpec.owner}/${ghSpec.repo}.git` : '';
+    ghSpec.owner && ghSpec.repo
+      ? `ssh://git@ssh.github.com:443/${ghSpec.owner}/${ghSpec.repo}.git`
+      : '';
   const gitRemoteUrl = isPlaceholder(env.GIT_REMOTE_URL)
     ? defaultRemoteUrl
     : String(env.GIT_REMOTE_URL).trim();

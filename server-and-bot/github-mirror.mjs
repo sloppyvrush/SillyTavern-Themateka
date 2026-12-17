@@ -235,7 +235,9 @@ export class GitSshDeployClient {
     this.knownHostsPath = String(githubConfig.knownHostsPath || '').trim();
     this.remoteUrl =
       String(githubConfig.remoteUrl || '').trim() ||
-      (this.owner && this.repo ? `git@github.com:${this.owner}/${this.repo}.git` : '');
+      (this.owner && this.repo
+        ? `ssh://git@ssh.github.com:443/${this.owner}/${this.repo}.git`
+        : '');
     this.workDir = path.resolve(githubConfig.workDir || './data/git-mirror');
   }
 
@@ -243,7 +245,9 @@ export class GitSshDeployClient {
     if (!this.remoteUrl) {
       throw new Error('Git SSH деплой не настроен: укажите GITHUB_REPO (owner/repo) или GIT_REMOTE_URL');
     }
-    if (this.remoteUrl.startsWith('git@') && !this.deployKeyPath) {
+    const isRemoteSsh =
+      this.remoteUrl.startsWith('git@') || this.remoteUrl.startsWith('ssh://');
+    if (isRemoteSsh && !this.deployKeyPath) {
       throw new Error('Git SSH деплой не настроен: укажите GIT_DEPLOY_KEY_PATH в .env');
     }
     if (this.deployKeyPath && /["'\r\n]/.test(this.deployKeyPath)) {
@@ -265,7 +269,7 @@ export class GitSshDeployClient {
         this.knownHostsPath && !/["'\r\n]/.test(this.knownHostsPath)
           ? ` -o UserKnownHostsFile="${this.knownHostsPath}"`
           : '';
-      env.GIT_SSH_COMMAND = `ssh -i "${this.deployKeyPath}" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new${khOpt}`;
+      env.GIT_SSH_COMMAND = `ssh -4 -i "${this.deployKeyPath}" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=15 -o StrictHostKeyChecking=accept-new${khOpt}`;
     }
     return env;
   }
