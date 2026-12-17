@@ -2487,14 +2487,23 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
 
 .sttg-shell[data-sttg-mode="web"] .sttg-sketch-decor { display: none; }
 
-@media (max-width: 1180px) {
-    .sttg-sk-jar,
-    .sttg-sk-swatch,
-    .sttg-sk-star.s3 { display: none; }
+/* Рисовашки встают в свободный промежуток между названием и кнопками — по ширине самой витрины */
+.sttg-shell[data-sttg-skin="sketch"] .sttg-header {
+    container-type: inline-size;
+    container-name: sttg-header;
 }
 
-@media (max-width: 1000px) {
-    .sttg-sketch-decor { display: none; }
+@container sttg-header (max-width: 1150px) {
+    .sttg-sketch-decor > .sttg-sk-swatch,
+    .sttg-sketch-decor > .sttg-sk-star.s3 { display: none; }
+    .sttg-sketch-decor > .sttg-sk-moon { right: 404px; }
+    .sttg-sketch-decor > .sttg-sk-jar { right: 462px; }
+    .sttg-sketch-decor > .sttg-sk-star.s1 { right: 450px; top: 54px; }
+    .sttg-sketch-decor > .sttg-sk-star.s2 { right: 398px; top: 58px; }
+}
+
+@container sttg-header (max-width: 940px) {
+    .sttg-sketch-decor > span { display: none; }
 }
 
 .sttg-shell[data-sttg-skin="sketch"] .sttg-logo-word {
