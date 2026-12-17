@@ -1,0 +1,12 @@
+{
+    "display_name": "Тематека · Themateka",
+    "loading_order": 55,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "sloppyvrush",
+    "version": "1.0.0",
+    "homePage": "https://github.com/sloppyvrush/SillyTavern-Themateka",
+    "auto_update": false
+}

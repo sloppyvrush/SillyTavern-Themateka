@@ -1,0 +1,17 @@
+{
+  "name": "sillytavern-theme-gallery-backend",
+  "version": "1.0.0",
+  "description": "Легковесный HTTP-бэкенд каталога тем SillyTavern и Telegram-бот модерации с публикацией в 1 клик (VPS / GitHub Pages)",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node index.mjs",
+    "server": "node server.mjs",
+    "bot": "node bot.mjs",
+    "check": "node --check index.mjs && node --check config.mjs && node --check security.mjs && node --check zip-reader.mjs && node --check pack-normalizer.mjs && node --check server.mjs && node --check github-mirror.mjs && node --check publisher.mjs && node --check telegram-api.mjs && node --check bot.mjs && node --check tests/server-and-bot.test.mjs",
+    "test": "node --test tests/server-and-bot.test.mjs"
+  }
+}

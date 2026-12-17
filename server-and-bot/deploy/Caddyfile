@@ -1,0 +1,31 @@
+# ============================================================================
+# Caddyfile для SillyTavern-ThemeGallery (один VPS с автоматическим HTTPS!)
+# Caddy сам выпустит и будет продлевать SSL-сертификат Let's Encrypt + включит HTTP/3.
+# Установка на Ubuntu/Debian:
+#   sudo cp deploy/Caddyfile /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
+# ============================================================================
+
+themes.example.com {
+	# Автоматическое сжатие JSON каталога, CSS и статики веб-витрины
+	encode zstd gzip
+
+	# Защита размера тела запроса (для вебхука Telegram достаточно 2 МБ)
+	request_body {
+		max_size 2MB
+	}
+
+	# Проксируем на локальный Node.js сервис (server-and-bot/index.mjs),
+	# который сам выставляет точные ETag (304 Not Modified), Cache-Control
+	# и заголовки CORS (Access-Control-Allow-Origin: *) для всех SillyTavern клиентов.
+	reverse_proxy 127.0.0.1:8787 {
+		header_up Host {host}
+		header_up X-Real-IP {remote_host}
+	}
+
+	# Базовые заголовки безопасности транспорта
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		-Server
+	}
+}

@@ -1,0 +1,43 @@
+# ============================================================================
+# systemd-юнит для запуска HTTP-сервера витрины и Telegram-бота модерации
+# Установка на Ubuntu/Debian:
+#   sudo useradd --system --no-create-home --shell /usr/sbin/nologin stgallery
+#   sudo chown -R stgallery:stgallery /opt/SillyTavern-ThemeGallery/site /opt/SillyTavern-ThemeGallery/server-and-bot/data
+#   sudo cp deploy/st-theme-gallery.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now st-theme-gallery
+# ============================================================================
+
+[Unit]
+Description=SillyTavern Theme Gallery Backend & Moderation Telegram Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=stgallery
+Group=stgallery
+WorkingDirectory=/opt/SillyTavern-ThemeGallery/server-and-bot
+EnvironmentFile=/opt/SillyTavern-ThemeGallery/server-and-bot/.env
+ExecStart=/usr/bin/node /opt/SillyTavern-ThemeGallery/server-and-bot/index.mjs
+
+Restart=on-failure
+RestartSec=4
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+# Изоляция файловой системы и привилегий на VPS
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+ReadWritePaths=/opt/SillyTavern-ThemeGallery/site /opt/SillyTavern-ThemeGallery/server-and-bot/data
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=st-theme-gallery
+
+[Install]
+WantedBy=multi-user.target
