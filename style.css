@@ -1,12 +1,13 @@
 /* ==========================================================================
    SillyTavern-Themateka (Тематека · Themateka) — Стили расширения и двух скинов:
-   1) [data-sttg-skin="dark"]  — Премиальная Тёмная Витрина (Raycast / Linear / Figma Dark)
+   1) [data-sttg-skin="sketch"] — Скетчбук: тот же язык, что у сайта (главный скин по умолчанию)
    2) [data-sttg-skin="bloom"] — Тактильная Картотека / Арт-Зин (ризография + папки-разделители)
    0 внешних запросов к Google Fonts CDN — только локальные шрифты ./site/fonts/fonts.css!
    Полная изоляция префиксом .sttg-* от любой активной темы SillyTavern.
    ========================================================================== */
 
 @import url('./site/fonts/fonts.css');
+@import url('./site/fonts/night.css');
 
 /* ---------- Нативные точки входа в Витрину тем (100% совместимость с любой темой ST) ---------- */
 #sttg-theme-ui-btn {
@@ -240,10 +241,10 @@
 }
 
 /* ==========================================================================
-   СКИН 1: ПРЕМИАЛЬНАЯ ТЁМНАЯ ВИТРИНА (data-sttg-skin="dark")
+   СКИН 1: ПРЕМИАЛЬНАЯ ТЁМНАЯ ВИТРИНА (data-sttg-skin="sketch")
    Эстетика Raycast Store / Linear / Figma Community Dark
    ========================================================================== */
-.sttg-shell[data-sttg-skin="dark"] {
+.sttg-shell[data-sttg-skin="sketch"] {
     --sttg-window-bg: #0b0c10;
     --sttg-window-border: rgba(255, 255, 255, 0.085);
     --sttg-window-shadow: 0 32px 90px rgba(0, 0, 0, 0.82), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -437,7 +438,7 @@
 }
 
 /* Лого в Тёмной витрине vs Объёмное ретро-лого с двойным контуром в Bloom */
-.sttg-shell[data-sttg-skin="dark"] .sttg-logo-word {
+.sttg-shell[data-sttg-skin="sketch"] .sttg-logo-word {
     font-family: var(--sttg-font-block) !important;
     font-size: 22px;
     font-weight: 600;
@@ -545,7 +546,7 @@
     color: var(--sttg-text) !important;
 }
 
-.sttg-shell[data-sttg-skin="dark"] .sttg-skin-btn.is-active {
+.sttg-shell[data-sttg-skin="sketch"] .sttg-skin-btn.is-active {
     background: linear-gradient(180deg, #262b3a, #1c202c) !important;
     color: #ffffff !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 2px 8px rgba(0, 0, 0, 0.4);
@@ -595,7 +596,7 @@
 }
 
 /* В Тёмной витрине: парящий сегментированный pill-бар */
-.sttg-shell[data-sttg-skin="dark"] .sttg-tabs-nav {
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tabs-nav {
     padding: 4px;
     margin-bottom: 12px;
     width: fit-content;
@@ -605,7 +606,7 @@
     border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
-.sttg-shell[data-sttg-skin="dark"] .sttg-tab {
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tab {
     display: inline-flex;
     align-items: center;
     gap: 7px;
@@ -618,11 +619,11 @@
     transition: background 0.16s ease, color 0.16s ease;
 }
 
-.sttg-shell[data-sttg-skin="dark"] .sttg-tab:hover {
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tab:hover {
     color: var(--sttg-text);
 }
 
-.sttg-shell[data-sttg-skin="dark"] .sttg-tab.is-active {
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tab.is-active {
     background: linear-gradient(180deg, #232837, #191d28);
     color: #ffffff;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.11), 0 3px 10px rgba(0, 0, 0, 0.36);
@@ -825,7 +826,7 @@
     border: 1px solid var(--sttg-panel-border);
 }
 
-.sttg-shell[data-sttg-skin="dark"] .sttg-filters-panel {
+.sttg-shell[data-sttg-skin="sketch"] .sttg-filters-panel {
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
@@ -1091,7 +1092,7 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
 }
 
 /* Верхний ярлычок папки (.sttg-card-folder-ear) */
-.sttg-shell[data-sttg-skin="dark"] .sttg-card-folder-ear {
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-folder-ear {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1146,12 +1147,12 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
     transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 
-.sttg-shell[data-sttg-skin="dark"] .sttg-card-sheet {
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-sheet {
     border-radius: 0 0 16px 16px;
     box-shadow: 0 12px 30px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
-.sttg-shell[data-sttg-skin="dark"] .sttg-card:hover .sttg-card-sheet {
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card:hover .sttg-card-sheet {
     background: var(--sttg-card-hover-bg);
     border-color: color-mix(in srgb, var(--sttg-card-accent, #f06292) 48%, rgba(255, 255, 255, 0.14));
     box-shadow:
@@ -2321,4 +2322,981 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
     .sttg-detail-dialog {
         padding: 14px;
     }
+}
+
+/* ==========================================================================
+   СКИН «СКЕТЧБУК» (data-sttg-skin="sketch") — главный скин витрины.
+   Тот же язык, что у сайта Тематеки: сливовая темнота, клетка скетчбука,
+   лунный свет, пастельная клубника, жемчуг и ледяной голубой; рамки, стрелки
+   и кружочки рисуются карандашом (src/sketch-ui.js).
+   ========================================================================== */
+.sttg-shell[data-sttg-skin="sketch"] {
+    --sttg-window-bg: #160f19;
+    --sttg-window-border: rgba(244, 237, 230, 0.12);
+    --sttg-window-shadow: 0 34px 90px rgba(6, 3, 8, 0.85), 0 0 60px rgba(184, 212, 234, 0.08);
+    --sttg-header-bg: transparent;
+    --sttg-sheet-bg: transparent;
+    --sttg-sheet-pattern: none;
+    --sttg-panel-bg: rgba(38, 27, 44, 0.62);
+    --sttg-panel-border: rgba(244, 237, 230, 0.1);
+    --sttg-card-bg: #2a1f30;
+    --sttg-card-hover-bg: #30233a;
+    --sttg-card-border: transparent;
+    --sttg-text: #f4ede6;
+    --sttg-text-soft: #ddd2d2;
+    --sttg-muted: #ab9ca6;
+    --sttg-accent: #f2a7bd;
+    --sttg-accent-2: #b8d4ea;
+    --sttg-input-bg: rgba(244, 237, 230, 0.05);
+    --sttg-input-border: rgba(244, 237, 230, 0.14);
+    --sttg-chip-bg: rgba(244, 237, 230, 0.05);
+    --sttg-chip-border: transparent;
+    --sttg-chip-active-bg: rgba(242, 167, 189, 0.16);
+    --sttg-chip-active-border: transparent;
+    --sttg-chip-active-text: #f4ede6;
+    --sttg-divider: rgba(244, 237, 230, 0.09);
+    --sttg-pill-border: rgba(244, 237, 230, 0.16);
+    --sttg-font-sans: 'Onest', -apple-system, 'Segoe UI', sans-serif;
+    --sttg-font-mono: 'Onest', -apple-system, 'Segoe UI', sans-serif;
+    --sttg-font-hand: 'Caveat', 'Neucha', cursive;
+    --sttg-font-serif: 'Cormorant Garamond', Georgia, serif;
+    --sk: rgba(244, 237, 230, 0.42);
+    --skw: 1.3;
+    border-radius: 14px 12px 16px 11px;
+    background:
+        radial-gradient(circle at 90% -4%, rgba(184, 212, 234, 0.18), transparent 36%),
+        radial-gradient(circle at -6% 104%, rgba(242, 167, 189, 0.1), transparent 40%),
+        repeating-linear-gradient(0deg, rgba(184, 212, 234, 0.035) 0 1px, transparent 1px 30px),
+        repeating-linear-gradient(90deg, rgba(184, 212, 234, 0.035) 0 1px, transparent 1px 30px),
+        #160f19;
+}
+
+.sttg-backdrop:has(.sttg-shell[data-sttg-skin="sketch"]) {
+    background: rgba(12, 7, 14, 0.78);
+}
+
+/* ---------- карандашный слой и рисовашки ---------- */
+.sttg-shell[data-sttg-skin="sketch"] [data-sketch] {
+    position: relative;
+}
+
+.sttg-shell .sk-layer {
+    position: absolute;
+    left: -12px;
+    top: -12px;
+    pointer-events: none;
+    overflow: visible;
+    z-index: 3;
+}
+
+.sttg-shell .sk-path {
+    fill: none;
+    stroke: var(--sk);
+    stroke-width: var(--skw);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-dasharray: var(--len);
+    stroke-dashoffset: var(--len);
+    transition: stroke-dashoffset 0.9s cubic-bezier(0.6, 0.08, 0.3, 1) var(--d, 0s);
+}
+
+.sttg-shell .sk-on > .sk-layer .sk-path,
+.sttg-shell .sk-instant .sk-path {
+    stroke-dashoffset: 0;
+}
+
+.sttg-shell .sk-instant .sk-path {
+    transition: none;
+}
+
+.sttg-shell .sk-faint {
+    opacity: 0.45;
+}
+
+.sttg-shell [data-sketch="line"] > .sk-layer,
+.sttg-shell [data-sketch="underline"] > .sk-layer {
+    top: auto;
+    bottom: -20px;
+}
+
+.sttg-shell .dd {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+
+.sttg-shell .dd .st {
+    fill: none;
+    stroke: var(--dd-ink, #f4ede6);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.sttg-shell .dd .thin { stroke-width: 1.05; }
+.sttg-shell .dd .faint { opacity: 0.5; }
+.sttg-shell .dd .rose-ink { stroke: #f2a7bd; }
+.sttg-shell .dd .pearl-ink { stroke: #f4ede6; opacity: 0.8; }
+.sttg-shell .dd .plum-ink { stroke: #3a2840; }
+.sttg-shell .fill-ice { fill: #b8d4ea; opacity: 0.85; }
+.sttg-shell .fill-rose { fill: #f2a7bd; opacity: 0.92; }
+.sttg-shell .fill-pearl { fill: #f4ede6; opacity: 0.88; }
+.sttg-shell .fill-plum { fill: #5d4466; opacity: 0.9; }
+.sttg-shell .fill-dusty { fill: #c58b98; opacity: 0.9; }
+.sttg-shell .fill-glass { fill: rgba(184, 212, 234, 0.12); }
+.sttg-shell .fill-wing { fill: rgba(233, 243, 255, 0.5); }
+.sttg-shell .soft { opacity: 0.55; }
+
+/* ---------- шапка ---------- */
+.sttg-shell[data-sttg-skin="sketch"] .sttg-header {
+    background: transparent;
+    border-bottom: 0;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-header::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(242, 167, 189, 0.35) 18%, rgba(184, 212, 234, 0.3) 82%, transparent);
+}
+
+.sttg-sketch-decor {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+}
+
+.sttg-sketch-decor > span {
+    position: absolute;
+    display: block;
+    filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4));
+}
+
+.sttg-sk-moon { right: 440px; top: 10px; width: 44px; height: 44px; transform: rotate(-12deg); }
+.sttg-sk-star.s1 { right: 500px; top: 52px; width: 18px; height: 18px; }
+.sttg-sk-star.s2 { right: 420px; top: 60px; width: 12px; height: 12px; }
+.sttg-sk-star.s3 { right: 610px; top: 14px; width: 14px; height: 14px; }
+.sttg-sk-jar { right: 540px; top: 8px; width: 40px; height: 42px; --dd-ink: #f4ede6; opacity: 0.9; }
+.sttg-sk-swatch { right: 650px; top: 26px; width: 44px; height: 44px; transform: rotate(-14deg); opacity: 0.85; }
+
+.sttg-shell[data-sttg-mode="web"] .sttg-sketch-decor { display: none; }
+
+@media (max-width: 1180px) {
+    .sttg-sk-jar,
+    .sttg-sk-swatch,
+    .sttg-sk-star.s3 { display: none; }
+}
+
+@media (max-width: 1000px) {
+    .sttg-sketch-decor { display: none; }
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-logo-word {
+    font-family: var(--sttg-font-serif) !important;
+    font-style: italic;
+    font-size: 36px;
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.015em;
+    background: linear-gradient(100deg, #f8f2ec 25%, #f2a7bd 70%, #b8d4ea);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    filter: drop-shadow(0 0 18px rgba(242, 167, 189, 0.25));
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-brand-pill {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 20px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: #f2a7bd;
+    transform: rotate(-6deg) translateY(6px);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-brand-journal {
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 19px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: lowercase;
+    color: #ab9ca6;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-hand-note {
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 19px;
+    letter-spacing: 0;
+    color: #f2a7bd;
+    padding-bottom: 4px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 6' preserveAspectRatio='none'%3E%3Cpath d='M1 4 C 10 1, 18 6, 28 3 S 48 1, 59 4' fill='none' stroke='%23f2a7bd' stroke-width='1.4' stroke-linecap='round'/%3E%3C/svg%3E") left bottom / 100% 6px no-repeat;
+    transform: rotate(-2deg);
+    display: inline-block;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-skin-switcher {
+    padding: 0;
+    gap: 10px;
+    background: none;
+    border: 0;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-skin-btn {
+    padding: 4px 8px !important;
+    border-radius: 8px !important;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 19px !important;
+    font-weight: 500 !important;
+    color: #ab9ca6 !important;
+    --sk: #f2a7bd;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-skin-btn.is-active {
+    background: rgba(242, 167, 189, 0.12) !important;
+    color: #f4ede6 !important;
+    box-shadow: none;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-icon-btn,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-icon-close {
+    border-radius: 50% !important;
+    border: 0 !important;
+    background: rgba(244, 237, 230, 0.06) !important;
+    color: #f4ede6 !important;
+    --sk: rgba(242, 167, 189, 0.7);
+    transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1), background 0.2s;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-icon-btn:hover,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-icon-btn.is-on,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-icon-close:hover {
+    background: rgba(242, 167, 189, 0.14) !important;
+    color: #f2a7bd !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-close-modal-btn:hover,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-icon-close:hover {
+    transform: rotate(90deg);
+}
+
+/* ---------- вкладки ---------- */
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tabs-nav {
+    gap: 22px;
+    padding: 0 4px 14px;
+    margin-bottom: 0;
+    background: none;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tab {
+    padding: 4px 2px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    font-size: 14.5px;
+    font-weight: 500;
+    color: #ab9ca6;
+    --sk: #f2a7bd;
+    --skw: 2;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tab.is-active {
+    background: none;
+    color: #f4ede6;
+    box-shadow: none;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tab-count {
+    padding: 0;
+    background: none;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 18px;
+    color: #f2a7bd;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tab-badge-new {
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 16px;
+    font-weight: 700;
+    padding: 0 7px;
+    border-radius: 8px 6px 9px 7px;
+    background: #f2a7bd;
+    color: #2a1626;
+    transform: rotate(-4deg);
+}
+
+/* ---------- основная область ---------- */
+.sttg-shell[data-sttg-skin="sketch"] .sttg-main-sheet {
+    background: transparent;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-main-sheet::-webkit-scrollbar {
+    width: 8px;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-main-sheet::-webkit-scrollbar-thumb {
+    background: rgba(242, 167, 189, 0.25);
+    border-radius: 8px;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-filters-panel {
+    background: rgba(38, 27, 44, 0.6);
+    border: 0;
+    border-radius: 6px 8px 7px 5px;
+    box-shadow: none;
+    --sk: rgba(184, 212, 234, 0.45);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-search-box {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    --sk: rgba(242, 167, 189, 0.75);
+    --skw: 1.6;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-search-input {
+    background: transparent !important;
+    border: 0 !important;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 21px !important;
+    color: #f4ede6 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-search-input::placeholder {
+    color: rgba(171, 156, 166, 0.8);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-select {
+    border: 0 !important;
+    border-bottom: 1px dashed rgba(242, 167, 189, 0.6) !important;
+    border-radius: 0 !important;
+    background-color: transparent !important;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 19px !important;
+    color: #f4ede6 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-select option {
+    background: #261b2c;
+    font-family: var(--sttg-font-sans);
+    font-size: 14px;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-color-btn,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-swatch-pill {
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 18px !important;
+    color: #ab9ca6 !important;
+    --sk: #f4ede6;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-color-btn.is-active,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-swatch-pill.is-active {
+    color: #f4ede6 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-swatch-circle,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-swatch-dot {
+    border: 0 !important;
+    border-radius: 52% 48% 57% 43% / 46% 58% 42% 54% !important;
+    box-shadow: inset -2px -3px 4px rgba(0, 0, 0, 0.25), inset 2px 2px 3px rgba(255, 255, 255, 0.25) !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-filter-chip,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-chip,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-expand-toggle {
+    border: 0 !important;
+    border-radius: 10px 8px 11px 9px !important;
+    background: rgba(244, 237, 230, 0.05) !important;
+    color: #ab9ca6 !important;
+    box-shadow: none !important;
+    --sk: #f2a7bd;
+    transition: background 0.2s, color 0.2s, transform 0.25s;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-filter-chip:hover,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-chip:hover,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-expand-toggle:hover {
+    color: #f4ede6 !important;
+    transform: rotate(-1deg);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-filter-chip.is-active,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-chip.is-active,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-expand-toggle.is-active {
+    background: rgba(242, 167, 189, 0.16) !important;
+    color: #f4ede6 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-results-count,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-reset-link,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-meta-caption,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-eyebrow,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-section-note {
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 19px;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-reset-link {
+    color: #f2a7bd !important;
+}
+
+/* ---------- кнопки ---------- */
+.sttg-shell[data-sttg-skin="sketch"] .sttg-btn {
+    border-radius: 12px 10px 13px 9px !important;
+    font-family: var(--sttg-font-sans) !important;
+    font-weight: 600;
+    transition: transform 0.25s cubic-bezier(0.3, 1.5, 0.5, 1), background 0.2s, box-shadow 0.25s;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-btn-primary {
+    background: linear-gradient(135deg, #f8bfd0, #e48aa6) !important;
+    color: #2a1626 !important;
+    border: 0 !important;
+    box-shadow: 0 10px 24px -12px rgba(242, 167, 189, 0.75) !important;
+    --sk: rgba(244, 237, 230, 0.75);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-btn-primary:hover {
+    transform: translateY(-2px) rotate(-0.8deg);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-btn-ghost,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-btn-secondary-strong {
+    background: rgba(244, 237, 230, 0.06) !important;
+    border: 0 !important;
+    box-shadow: inset 0 0 0 1px rgba(244, 237, 230, 0.14) !important;
+    color: #f4ede6 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-btn-ghost:hover,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-btn-secondary-strong:hover {
+    background: rgba(244, 237, 230, 0.11) !important;
+    transform: translateY(-2px) rotate(0.6deg);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-btn-active {
+    background: rgba(184, 212, 234, 0.14) !important;
+    border: 0 !important;
+    box-shadow: inset 0 0 0 1px rgba(184, 212, 234, 0.4) !important;
+    color: #b8d4ea !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-btn-update {
+    background: #b8d4ea !important;
+    border: 0 !important;
+    color: #1e1522 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-btn:active {
+    transform: translateY(1px) scale(0.98);
+}
+
+/* ---------- карточки ---------- */
+.sttg-shell[data-sttg-skin="sketch"] .sttg-cards-grid {
+    gap: 40px 30px;
+    padding-top: 14px;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card {
+    transform: rotate(-0.5deg);
+    transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card:nth-child(2n) {
+    transform: rotate(0.6deg);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card:nth-child(3n) {
+    transform: rotate(-0.2deg);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card:hover {
+    transform: rotate(0) translateY(-5px);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-folder-ear {
+    display: inline-flex;
+    align-self: flex-start;
+    gap: 10px;
+    margin: 0 0 -10px 16px;
+    padding: 1px 10px 2px;
+    position: relative;
+    z-index: 5;
+    background: rgba(22, 15, 25, 0.9);
+    border: 0;
+    border-radius: 8px 6px 9px 7px;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 17px;
+    letter-spacing: 0;
+    text-transform: lowercase;
+    color: #f2a7bd;
+    transform: rotate(-2deg);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-ear-count {
+    color: #b8d4ea;
+    font-weight: 500;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-sheet {
+    overflow: visible;
+    border: 0;
+    border-radius: 5px 7px 6px 4px;
+    background:
+        radial-gradient(circle at 100% 0%, rgba(242, 167, 189, 0.06), transparent 40%),
+        linear-gradient(180deg, rgba(46, 34, 54, 0.96), rgba(34, 25, 40, 0.96));
+    box-shadow: 0 22px 44px -22px rgba(0, 0, 0, 0.85);
+    --sk: rgba(244, 237, 230, 0.36);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card:hover .sttg-card-sheet {
+    background:
+        radial-gradient(circle at 100% 0%, rgba(242, 167, 189, 0.1), transparent 45%),
+        linear-gradient(180deg, rgba(50, 37, 59, 0.97), rgba(36, 27, 43, 0.97));
+    box-shadow: 0 30px 56px -24px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(242, 167, 189, 0.1);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card.is-active-theme .sttg-card-sheet {
+    --sk: rgba(184, 212, 234, 0.8);
+}
+
+.sttg-sk-tape {
+    position: absolute;
+    top: -11px;
+    left: 52%;
+    z-index: 6;
+    width: 78px;
+    height: 22px;
+    background: rgba(242, 167, 189, 0.55);
+    clip-path: polygon(3% 0, 97% 4%, 100% 25%, 96% 50%, 100% 75%, 97% 100%, 2% 96%, 0 70%, 4% 45%, 0 20%);
+    mix-blend-mode: screen;
+    transform: rotate(-6deg);
+    pointer-events: none;
+}
+
+.sttg-sk-tape.t-1 {
+    left: auto;
+    right: 14%;
+    background: rgba(184, 212, 234, 0.5);
+    transform: rotate(5deg);
+}
+
+.sttg-sk-tape.t-2 {
+    left: 66%;
+    transform: rotate(-2deg);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-media {
+    margin: 12px 12px 0;
+    width: calc(100% - 24px);
+    border: 0;
+    border-radius: 4px;
+    background: #1a1220;
+    box-shadow: 0 8px 22px -10px rgba(0, 0, 0, 0.8);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-img {
+    transition: transform 0.6s ease, filter 0.4s;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card:hover .sttg-card-img {
+    filter: brightness(1.05) saturate(1.06);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-badge {
+    border: 0 !important;
+    border-radius: 8px 6px 9px 7px !important;
+    background: rgba(22, 15, 25, 0.82) !important;
+    color: #f4ede6 !important;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 16px !important;
+    font-weight: 500 !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    transform: rotate(-2deg);
+    box-shadow: none !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-badge:nth-child(2n) {
+    transform: rotate(1.5deg);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-badge-new {
+    background: #f2a7bd !important;
+    color: #2a1626 !important;
+    font-weight: 700 !important;
+    transform: rotate(-5deg);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-badge-demo {
+    background: rgba(184, 212, 234, 0.22) !important;
+    color: #b8d4ea !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-frame-toggle {
+    border: 0 !important;
+    border-radius: 10px !important;
+    background: rgba(22, 15, 25, 0.82) !important;
+    box-shadow: none !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-frame-btn {
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 16px !important;
+    color: #ab9ca6 !important;
+    border-radius: 8px !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-frame-btn.is-active {
+    background: #f2a7bd !important;
+    color: #2a1626 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-title,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-detail-title,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-section-h2 {
+    font-family: var(--sttg-font-serif) !important;
+    font-weight: 600;
+    letter-spacing: 0;
+    color: #f4ede6;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-title {
+    font-size: 25px;
+    line-height: 1.02;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-section-h2 {
+    font-style: italic;
+    font-size: 38px;
+    line-height: 1;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-detail-title {
+    font-style: italic;
+    font-size: 34px;
+    line-height: 1;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-desc,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-detail-desc,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-author-bio {
+    color: #ab9ca6;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-author-chip,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-author-handle {
+    border: 0 !important;
+    background: none !important;
+    padding: 0 !important;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 19px !important;
+    color: #b8d4ea !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tgk-link {
+    border: 0 !important;
+    border-radius: 9px 7px 10px 8px !important;
+    background: rgba(184, 212, 234, 0.1) !important;
+    box-shadow: inset 0 0 0 1px rgba(184, 212, 234, 0.25) !important;
+    color: #b8d4ea !important;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 16px !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-tgk-link:hover {
+    background: rgba(242, 167, 189, 0.16) !important;
+    color: #f2a7bd !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-series-bar {
+    background: none !important;
+    border: 0 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-series-label {
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 18px !important;
+    letter-spacing: 0 !important;
+    text-transform: none !important;
+    color: #f2a7bd !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-variant-dot {
+    width: 17px !important;
+    height: 17px !important;
+    border: 0 !important;
+    border-radius: 50% 50% 50% 0 !important;
+    transform: rotate(-45deg);
+    background: var(--dot-color) !important;
+    box-shadow: inset -2px -2px 4px rgba(0, 0, 0, 0.3), inset 2px 2px 3px rgba(255, 255, 255, 0.3) !important;
+    transition: transform 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-variant-dot:hover {
+    transform: rotate(-45deg) scale(1.25);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-variant-dot.is-selected {
+    transform: rotate(-45deg) scale(1.3);
+    box-shadow: 0 0 0 2px #2a1f30, 0 0 0 3.5px #f4ede6, 0 0 12px var(--dot-color) !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-pal-dot,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-hex-chip {
+    border: 0 !important;
+    border-radius: 46% 54% 50% 50% / 55% 45% 55% 45% !important;
+    box-shadow: 0 0 0 2px #2a1f30 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-ledger-row,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-spec-line {
+    border-color: rgba(244, 237, 230, 0.08) !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-ledger-row > span:first-child,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-spec-line > span:first-child,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-label {
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 17px !important;
+    letter-spacing: 0 !important;
+    text-transform: lowercase !important;
+    color: #ab9ca6 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-pill-tag {
+    border: 0 !important;
+    background: none !important;
+    padding: 0 4px !important;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 17px !important;
+    color: #8fb3d6 !important;
+}
+
+/* ---------- авторы, установленные, предложить ---------- */
+.sttg-shell[data-sttg-skin="sketch"] .sttg-author-sheet,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-installed-row,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-submit-form,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-source-panel {
+    border: 0 !important;
+    border-radius: 6px !important;
+    background: linear-gradient(180deg, rgba(46, 34, 54, 0.88), rgba(34, 25, 40, 0.88)) !important;
+    box-shadow: 0 18px 36px -20px rgba(0, 0, 0, 0.85) !important;
+    --sk: rgba(244, 237, 230, 0.3);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-author-avatar {
+    border: 0 !important;
+    border-radius: 50% !important;
+    box-shadow: 0 8px 16px -6px rgba(0, 0, 0, 0.7) !important;
+    font-family: var(--sttg-font-serif) !important;
+    font-style: italic;
+    font-weight: 600;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-input,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-textarea {
+    border: 0 !important;
+    border-radius: 9px !important;
+    background: rgba(244, 237, 230, 0.06) !important;
+    box-shadow: inset 0 0 0 1px rgba(244, 237, 230, 0.12) !important;
+    color: #f4ede6 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-input:focus,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-textarea:focus {
+    box-shadow: inset 0 0 0 1.5px #f2a7bd !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-upload-label {
+    border: 1.5px dashed rgba(184, 212, 234, 0.4) !important;
+    background: none !important;
+    color: #b8d4ea !important;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 18px !important;
+}
+
+/* ---------- окно подробностей ---------- */
+.sttg-shell[data-sttg-skin="sketch"] .sttg-detail-overlay {
+    background: rgba(14, 9, 16, 0.86) !important;
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-detail-dialog {
+    border: 0 !important;
+    border-radius: 8px !important;
+    background:
+        radial-gradient(circle at 92% 0%, rgba(184, 212, 234, 0.14), transparent 40%),
+        linear-gradient(180deg, #2a1f30, #1f1624) !important;
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.95) !important;
+    --sk: rgba(244, 237, 230, 0.35);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-detail-stage {
+    background: #140d17 !important;
+    border: 0 !important;
+    border-radius: 6px !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-detail-breadcrumbs {
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 18px !important;
+    letter-spacing: 0 !important;
+    text-transform: lowercase !important;
+    color: #f2a7bd !important;
+}
+
+/* ---------- тост, пустота, подвал ---------- */
+.sttg-shell[data-sttg-skin="sketch"] .sttg-status-toast {
+    border: 0 !important;
+    border-radius: 14px !important;
+    background: #f4ede6 !important;
+    color: #2a1626 !important;
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 20px !important;
+    box-shadow: 0 16px 36px -14px rgba(0, 0, 0, 0.8) !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-empty-box {
+    border: 0 !important;
+    background: none !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-empty-box h3 {
+    font-family: var(--sttg-font-serif) !important;
+    font-style: italic;
+    font-size: 30px;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-empty-icon {
+    font-size: 0 !important;
+    background: none !important;
+    width: auto !important;
+    height: auto !important;
+}
+
+.sttg-sk-sleep {
+    display: block;
+    width: min(260px, 70vw);
+    margin: 0 auto;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-footer-bar {
+    position: relative;
+    border-top: 0 !important;
+    margin-top: 120px;
+    background: none !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-footer-bar::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 1.5px;
+    background: linear-gradient(90deg, transparent, rgba(197, 139, 152, 0.7) 12%, rgba(197, 139, 152, 0.7) 88%, transparent);
+}
+
+.sttg-sk-peek {
+    position: absolute;
+    right: 8%;
+    bottom: calc(100% - 4px);
+    width: 150px;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(180deg, #000 85%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 85%, transparent 100%);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-footer-brand {
+    font-family: var(--sttg-font-serif) !important;
+    font-style: italic;
+    font-weight: 600;
+    font-size: 22px;
+    color: #f4ede6;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-footer-link {
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 18px !important;
+    color: #ddd2d2 !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-footer-link:hover {
+    color: #f2a7bd !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sttg-shell[data-sttg-skin="sketch"] .sttg-card,
+    .sttg-shell[data-sttg-skin="sketch"] .sttg-btn {
+        transition: none;
+    }
+}
+
+/* Поля ввода в «Скетчбуке»: перебиваем жёсткую изоляцию базовых полей */
+body #sttgModalBackdrop .sttg-shell[data-sttg-skin="sketch"] input.sttg-search-input,
+body #sttgWebApp .sttg-shell[data-sttg-skin="sketch"] input.sttg-search-input {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    font-family: 'Caveat', 'Neucha', cursive !important;
+    font-size: 22px !important;
+    padding-left: 34px !important;
+}
+
+body #sttgModalBackdrop .sttg-shell[data-sttg-skin="sketch"] select.sttg-select,
+body #sttgWebApp .sttg-shell[data-sttg-skin="sketch"] select.sttg-select {
+    background-color: transparent !important;
+    border: 0 !important;
+    border-bottom: 1px dashed rgba(242, 167, 189, 0.6) !important;
+    border-radius: 0 !important;
+    font-family: 'Caveat', 'Neucha', cursive !important;
+    font-size: 20px !important;
+    padding: 4px 8px !important;
+}
+
+body #sttgModalBackdrop .sttg-shell[data-sttg-skin="sketch"] input.sttg-input,
+body #sttgModalBackdrop .sttg-shell[data-sttg-skin="sketch"] textarea.sttg-textarea,
+body #sttgWebApp .sttg-shell[data-sttg-skin="sketch"] input.sttg-input,
+body #sttgWebApp .sttg-shell[data-sttg-skin="sketch"] textarea.sttg-textarea {
+    border: 0 !important;
+    border-radius: 9px !important;
+    background: rgba(244, 237, 230, 0.06) !important;
+    box-shadow: inset 0 0 0 1px rgba(244, 237, 230, 0.12) !important;
+}
+
+body #sttgModalBackdrop .sttg-shell[data-sttg-skin="sketch"] input.sttg-input:focus,
+body #sttgModalBackdrop .sttg-shell[data-sttg-skin="sketch"] textarea.sttg-textarea:focus {
+    box-shadow: inset 0 0 0 1.5px #f2a7bd !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-search-icon {
+    color: #f2a7bd;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-meta-caption {
+    font-size: 17px !important;
+    color: #ab9ca6 !important;
+    text-transform: lowercase !important;
 }

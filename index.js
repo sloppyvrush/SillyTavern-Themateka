@@ -2,6 +2,7 @@
 // Безопасная архитектура: 0 eval, 0 стороннего JS из тем, строгий escapeHtml и белые списки URL/цветов.
 
 import { escapeHtml, normalizeCatalog, sanitizeUrl, sanitizeStThemeObject } from './src/security.js';
+import { decorateSketchShell } from './src/sketch-ui.js';
 import {
     CATALOG_PRESET_URLS,
     SLOPPY_HELPER_BOT_URL,
@@ -40,7 +41,7 @@ const LOCAL_CATALOG_URL = new URL('./site/catalog.json', import.meta.url).pathna
 
 function defaultSettings() {
     return {
-        skin: 'dark', // 'dark' | 'bloom'
+        skin: 'sketch', // 'sketch' | 'bloom' (старое 'dark' превращается в 'sketch')
         // Умная цепочка по умолчанию: 1) GitHub Raw (мгновенно после пуша бота) -> 2) GitHub Pages -> 3) локальный site/catalog.json
         primaryCatalogUrl: CATALOG_PRESET_URLS.githubRaw,
         fallbackCatalogUrl: CATALOG_PRESET_URLS.githubPages,
@@ -60,7 +61,7 @@ let stateHydrated = false;
 
 const uiState = {
     mode: 'st',
-    skin: 'dark',
+    skin: 'sketch',
     activeTab: 'showcase', // 'showcase' | 'whatsnew' | 'authors' | 'installed' | 'submit'
     sourcePanelOpen: false,
     detailThemeId: '',
@@ -117,7 +118,7 @@ function ensureSettingsObject() {
  */
 function hydrateStateFromSettings() {
     const s = ensureSettingsObject();
-    uiState.skin = s.skin === 'bloom' ? 'bloom' : 'dark';
+    uiState.skin = s.skin === 'bloom' ? 'bloom' : 'sketch';
     uiState.installWallpapers = s.installWallpapersByDefault !== false;
     uiState.seenIds = new Set(Array.isArray(s.seenThemeIds) ? s.seenThemeIds : []);
     uiState.subscribedAuthors = new Set(Array.isArray(s.subscribedAuthors) ? s.subscribedAuthors : ['slopi']);
@@ -435,6 +436,7 @@ function renderModal() {
     syncDetectedLocalStThemes();
     const cat = catalogData || { title: 'Тематека · Themateka', authors: [], themes: [] };
     backdrop.innerHTML = renderFullShowcaseHtml(cat, uiState);
+    decorateSketchShell(backdrop);
 }
 
 /**
@@ -470,6 +472,7 @@ function renderCardsOnlyOnSearch() {
     if (wrapper.firstElementChild) {
         grid.replaceWith(wrapper.firstElementChild);
     }
+    decorateSketchShell(backdrop);
 }
 
 function updateLiveSubmitPreview() {
@@ -524,7 +527,7 @@ async function onModalClick(e) {
             break;
 
         case 'set-skin': {
-            const nextSkin = actEl.getAttribute('data-skin') === 'bloom' ? 'bloom' : 'dark';
+            const nextSkin = actEl.getAttribute('data-skin') === 'bloom' ? 'bloom' : 'sketch';
             uiState.skin = nextSkin;
             saveSettings();
             renderModal();
@@ -1030,7 +1033,7 @@ function mountExtensionSettingsPanel() {
                 <div class="sttg-ext-field">
                     <label for="sttg_ext_skin">Дизайн оболочки витрины</label>
                     <select id="sttg_ext_skin" class="text_pole margin0">
-                        <option value="dark" ${s.skin === 'dark' ? 'selected' : ''}>🌑 Тёмная витрина (Obsidian Store)</option>
+                        <option value="sketch" ${s.skin !== 'bloom' ? 'selected' : ''}>✎ Скетчбук (как на сайте)</option>
                         <option value="bloom" ${s.skin === 'bloom' ? 'selected' : ''}>📓 Картотека · Bloom (Арт-зин и папки)</option>
                     </select>
                 </div>
@@ -1084,7 +1087,7 @@ function mountExtensionSettingsPanel() {
     });
     document.getElementById('sttg_ext_skin')?.addEventListener('change', e => {
         const sel = /** @type {HTMLSelectElement} */ (e.target);
-        uiState.skin = sel.value === 'bloom' ? 'bloom' : 'dark';
+        uiState.skin = sel.value === 'bloom' ? 'bloom' : 'sketch';
         saveSettings();
         if (isOpen) renderModal();
     });

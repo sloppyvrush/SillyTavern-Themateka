@@ -1327,10 +1327,10 @@ export function renderSourcePopoverHtml(settings) {
 }
 
 /**
- * Рендерит всю оболочку Витрины (Шапка + Переключатель скинов Bloom / Dark + Вкладки-папки + Контент + Детальная модалка).
+ * Рендерит всю оболочку Витрины (Шапка + Переключатель скинов Скетчбук / Bloom + Вкладки-папки + Контент + Детальная модалка).
  */
 export function renderFullShowcaseHtml(catalog, state) {
-    const skin = state.skin === 'bloom' ? 'bloom' : 'dark';
+    const skin = state.skin === 'bloom' ? 'bloom' : 'sketch';
     const tab = state.activeTab || 'showcase';
     const allThemes = Array.isArray(catalog?.themes) ? catalog.themes : [];
     const unreadCount = allThemes.filter(t => t.isNew && !state.seenIds.has(t.id)).length;
@@ -1356,13 +1356,13 @@ export function renderFullShowcaseHtml(catalog, state) {
     return `
     <div class="sttg-shell" data-sttg-skin="${skin}" data-sttg-mode="${escapeHtml(state.mode)}">
         <header class="sttg-header">
-            ${skin === 'bloom' ? renderBloomDecorHtml() : '<div class="sttg-dark-spotlight" aria-hidden="true"></div>'}
+            ${skin === 'bloom' ? renderBloomDecorHtml() : '<div class="sttg-sketch-decor" aria-hidden="true"></div>'}
 
             <div class="sttg-header-top">
                 <div class="sttg-brand">
                     <div class="sttg-brand-title-row">
                         <span class="sttg-logo-word">${skin === 'bloom' ? 'Themateka' : 'Тематека'}</span>
-                        <span class="sttg-brand-pill">${skin === 'bloom' ? 'ТЕМАТЕКА · ST' : 'THEMATEKA · ST'}</span>
+                        <span class="sttg-brand-pill">${skin === 'bloom' ? 'ТЕМАТЕКА · ST' : 'themateka'}</span>
                     </div>
                     <div class="sttg-brand-sub">
                         <span class="sttg-brand-journal">ВИТРИНА И КАРТОТЕКА АВТОРСКИХ ТЕМ</span>
@@ -1373,11 +1373,11 @@ export function renderFullShowcaseHtml(catalog, state) {
                 <div class="sttg-header-controls">
                     <div class="sttg-skin-switcher" role="group" aria-label="Переключатель дизайна витрины">
                         <button type="button"
-                                class="sttg-skin-btn${skin === 'dark' ? ' is-active' : ''}"
+                                class="sttg-skin-btn${skin === 'sketch' ? ' is-active' : ''}"
                                 data-sttg-act="set-skin"
-                                data-skin="dark"
-                                aria-pressed="${skin === 'dark' ? 'true' : 'false'}">
-                            🌑 Тёмная витрина
+                                data-skin="sketch"
+                                aria-pressed="${skin === 'sketch' ? 'true' : 'false'}">
+                            ✎ Скетчбук
                         </button>
                         <button type="button"
                                 class="sttg-skin-btn${skin === 'bloom' ? ' is-active' : ''}"

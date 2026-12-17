@@ -227,7 +227,8 @@ export function drawSketch(el, { animate = true } = {}) {
 let ro = null;
 let io = null;
 
-export function initSketches(root = document) {
+export function initSketches(root = document, opts = {}) {
+    const instant = Boolean(opts.instant);
     const els = root.querySelectorAll('[data-sketch]');
     if (!ro && 'ResizeObserver' in window) {
         ro = new ResizeObserver(entries => {
@@ -251,8 +252,12 @@ export function initSketches(root = document) {
         );
     }
     els.forEach(el => {
-        drawSketch(el);
+        drawSketch(el, { animate: !instant });
         ro?.observe(el);
+        if (instant) {
+            el.classList.add('sk-on');
+            return;
+        }
         if (el.hasAttribute('data-sketch-hover')) return;
         if (io) io.observe(el);
         else el.classList.add('sk-on');
