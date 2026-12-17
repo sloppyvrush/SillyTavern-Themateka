@@ -11,14 +11,22 @@
  * - Белый список декларативных модулей capabilities (0 пользовательского JS)
  */
 
-export const ALLOWED_STYLES = new Set([
-  'minimalism',
-  'art',
-  'custom-layout',
-  'doomer',
-  'holiday',
-  'fantasy',
-]);
+export const DEFAULT_STYLE_CATEGORIES = [
+  { id: 'minimalism', label: 'Минимализм' },
+  { id: 'art', label: 'Арт / Иллюстративные' },
+  { id: 'custom-layout', label: 'Кастом-лейаут' },
+  { id: 'doomer', label: 'Думер / Пост-панк' },
+  { id: 'fantasy', label: 'Фэнтези / Романтэнси' },
+  { id: 'gothic', label: 'Готика / Дарк' },
+  { id: 'scifi', label: 'Киберпанк / Sci-Fi' },
+  { id: 'retro', label: 'Ретро / Винтаж / Y2K' },
+  { id: 'cozy', label: 'Уютные / Пастель' },
+  { id: 'anime', label: 'Аниме / Новелла' },
+  { id: 'fandom', label: 'Игры / Фандомы' },
+  { id: 'holiday', label: 'Праздничные' },
+];
+
+export const ALLOWED_STYLES = new Set(DEFAULT_STYLE_CATEGORIES.map((c) => c.id));
 
 export const ALLOWED_COLORS = new Set([
   'red',
@@ -80,6 +88,28 @@ export function slugify(input, fallback = 'theme') {
 
 export function isValidSlug(slug) {
   return typeof slug === 'string' && /^[a-z0-9][a-z0-9-_]{1,62}$/.test(slug);
+}
+
+export function isValidCategorySlug(id) {
+  return typeof id === 'string' && /^[a-z0-9][a-z0-9-_]{1,39}$/.test(id);
+}
+
+export function sanitizeSuggestedCategory(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 40);
+}
+
+export function slugifyCategoryId(label, fallback = 'custom-style') {
+  const base = slugify(label, fallback)
+    .slice(0, 39)
+    .replace(/[-_]+$/g, '');
+  if (!base) return fallback;
+  if (base.length < 2) return `cat-${base}`;
+  return isValidCategorySlug(base) ? base : fallback;
 }
 
 export function isValidHexColor(color) {
@@ -537,7 +567,7 @@ export function auditCustomCss(customCss) {
 
   if (css.length > 450 * 1024) {
     warnings.push(
-      `Большой размер custom_css (${Math.round(css.length / 1024)} КБ) — рекомендуется включить модуль customCssSpoiler для 160+ FPS`,
+      `Большой размер custom_css (${Math.round(css.length / 1024)} КБ) — рекомендуется включить модуль customCssSpoiler для оптимизации рендера`,
     );
   }
 
@@ -765,18 +795,185 @@ export function decodeSafeImageDataUrl(dataUrl, { maxBytes = 5 * 1024 * 1024, la
   return { ok: true, buffer: buf, ext: check.ext, mime: check.mime };
 }
 
+function sanitizeChannelTitle(rawTitle) {
+  if (typeof rawTitle !== 'string') return '';
+  return rawTitle
+    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+}
+
 /**
- * Валидирует публичную ссылку автора (разрешены только https:// ссылки, без javascript:).
+ * Нормализует и проверяет ссылку на Telegram-канал / группу креатора (или внешний https:// ресурс).
+ * Превращает `@my_channel` и `t.me/my_channel` в `https://t.me/my_channel`, блокируя `javascript:` и битые URL.
+ */
+export function normalizeAuthorChannel(rawUrl, rawChannelTitle = '') {
+  const explicitTitle = sanitizeChannelTitle(rawChannelTitle);
+  if (rawUrl === undefined || rawUrl === null) {
+    return { ok: true, url: '', channelTitle: '' };
+  }
+  if (typeof rawUrl !== 'string') {
+    return { ok: false, url: '', channelTitle: '', error: 'Ссылка на канал должна быть строкой' };
+  }
+
+  const trimmed = rawUrl.trim();
+  if (!trimmed) {
+    return { ok: true, url: '', channelTitle: '' };
+  }
+
+  if (/[\u0000-\u001f\u007f\s<>"'`]/.test(trimmed)) {
+    return {
+      ok: false,
+      url: '',
+      channelTitle: '',
+      error: 'Ссылка содержит недопустимые символы или пробелы. Укажи @канал или https://t.me/канал',
+    };
+  }
+
+  if (/^(?:javascript|vbscript|data|file|about|blob|mailto|tel):/i.test(trimmed)) {
+    return {
+      ok: false,
+      url: '',
+      channelTitle: '',
+      error: 'Разрешены только безопасные https:// ссылки или @ник Telegram-канала',
+    };
+  }
+
+  if (trimmed.startsWith('@')) {
+    const handle = trimmed.slice(1);
+    if (!/^[a-zA-Z][a-zA-Z0-9_]{2,63}$/.test(handle)) {
+      return {
+        ok: false,
+        url: '',
+        channelTitle: '',
+        error: 'Ник Telegram-канала должен начинаться с буквы и содержать латиницу, цифры или _ (например @my_channel)',
+      };
+    }
+    return {
+      ok: true,
+      url: `https://t.me/${handle}`,
+      channelTitle: explicitTitle || handle,
+    };
+  }
+
+  let candidate = trimmed;
+  if (/^(?:www\.)?(?:t\.me|telegram\.me)\//i.test(candidate)) {
+    candidate = `https://${candidate}`;
+  } else if (/^http:\/\/(?:www\.)?(?:t\.me|telegram\.me)\//i.test(candidate)) {
+    candidate = candidate.replace(/^http:\/\//i, 'https://');
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return {
+      ok: false,
+      url: '',
+      channelTitle: '',
+      error: 'Некорректный формат ссылки. Отправь @канал или ссылку вида https://t.me/канал',
+    };
+  }
+
+  if (parsed.protocol !== 'https:') {
+    return {
+      ok: false,
+      url: '',
+      channelTitle: '',
+      error: 'Разрешены только защищённые ссылки со схемой https:// (или @канал)',
+    };
+  }
+
+  if (parsed.username || parsed.password) {
+    return {
+      ok: false,
+      url: '',
+      channelTitle: '',
+      error: 'Ссылка не должна содержать логин или пароль в адресе',
+    };
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,}$/i.test(host)) {
+    return {
+      ok: false,
+      url: '',
+      channelTitle: '',
+      error: 'Указан некорректный домен в ссылке',
+    };
+  }
+
+  if (['t.me', 'www.t.me', 'telegram.me', 'www.telegram.me'].includes(host)) {
+    const cleanPath = parsed.pathname.replace(/^\/+|\/+$/g, '');
+    if (!cleanPath) {
+      return {
+        ok: false,
+        url: '',
+        channelTitle: '',
+        error: 'Укажи имя канала после https://t.me/ (например https://t.me/my_channel)',
+      };
+    }
+
+    const previewMatch = cleanPath.match(/^s\/([a-zA-Z][a-zA-Z0-9_]{2,63})(?:\/\d+)?$/);
+    if (previewMatch) {
+      const handle = previewMatch[1];
+      return {
+        ok: true,
+        url: `https://t.me/${handle}`,
+        channelTitle: explicitTitle || handle,
+      };
+    }
+
+    const publicMatch = cleanPath.match(/^([a-zA-Z][a-zA-Z0-9_]{2,63})(?:\/(\d+))?$/);
+    if (publicMatch) {
+      const handle = publicMatch[1];
+      const msgPart = publicMatch[2] ? `/${publicMatch[2]}` : '';
+      return {
+        ok: true,
+        url: `https://t.me/${handle}${msgPart}`,
+        channelTitle: explicitTitle || handle,
+      };
+    }
+
+    const inviteMatch = cleanPath.match(/^(?:\+([A-Za-z0-9_-]{4,64})|joinchat\/([A-Za-z0-9_-]{4,64}))$/);
+    if (inviteMatch) {
+      return {
+        ok: true,
+        url: `https://t.me/${cleanPath}`,
+        channelTitle: explicitTitle || 'Telegram',
+      };
+    }
+
+    return {
+      ok: false,
+      url: '',
+      channelTitle: '',
+      error: 'Некорректная ссылка на Telegram-канал (пример: https://t.me/my_channel или @my_channel)',
+    };
+  }
+
+  const finalUrl = parsed.toString();
+  if (finalUrl.length > 200) {
+    return {
+      ok: false,
+      url: '',
+      channelTitle: '',
+      error: 'Ссылка слишком длинная (максимум 200 символов)',
+    };
+  }
+
+  return {
+    ok: true,
+    url: finalUrl,
+    channelTitle: explicitTitle || host.replace(/^www\./i, ''),
+  };
+}
+
+/**
+ * Валидирует публичную ссылку автора (поддерживает @канал, t.me/канал и https:// ссылки, режет javascript:).
  */
 export function sanitizeHttpsUrl(rawUrl) {
-  if (!rawUrl || typeof rawUrl !== 'string') return '';
-  const trimmed = rawUrl.trim();
-  if (!trimmed) return '';
-  try {
-    const u = new URL(trimmed);
-    if (u.protocol !== 'https:') return '';
-    return u.toString().slice(0, 200);
-  } catch {
-    return '';
-  }
+  const norm = normalizeAuthorChannel(rawUrl);
+  return norm.ok ? norm.url : '';
 }

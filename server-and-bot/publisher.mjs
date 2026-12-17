@@ -2,7 +2,13 @@ import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { GitHubMirrorClient, GitSshDeployClient } from './github-mirror.mjs';
-import { isValidSlug } from './security.mjs';
+import {
+  DEFAULT_STYLE_CATEGORIES,
+  isValidCategorySlug,
+  isValidSlug,
+  sanitizeSuggestedCategory,
+  slugifyCategoryId,
+} from './security.mjs';
 
 /**
  * Простой внутрипроцессный мьютекс, чтобы два быстрых нажатия «Одобрить»
@@ -49,21 +55,48 @@ export function nextCatalogVersion(prevVersion, now = new Date()) {
   return `${prefix}-1`;
 }
 
+/**
+ * Объединяет 12 базовых категорий Тематеки с любыми динамическими категориями из `catalog.categories[]`.
+ */
+export function mergeKnownCategories(rawCategories = []) {
+  const merged = DEFAULT_STYLE_CATEGORIES.map((c) => ({ id: c.id, label: c.label }));
+  const seenIds = new Set(merged.map((c) => c.id));
+
+  if (Array.isArray(rawCategories)) {
+    for (const item of rawCategories) {
+      if (!item || typeof item !== 'object') continue;
+      const id = String(item.id || '').trim().toLowerCase();
+      const label = sanitizeSuggestedCategory(String(item.label || ''));
+      if (!isValidCategorySlug(id) || !label) continue;
+      if (!seenIds.has(id)) {
+        seenIds.add(id);
+        merged.push({ id, label });
+      }
+    }
+  }
+  return merged;
+}
+
 function createEmptyCatalog(botUrl = '') {
   return {
     schemaVersion: 1,
     catalogVersion: '2026.01.01-0',
     updatedAt: new Date().toISOString(),
     botUrl,
+    categories: mergeKnownCategories([]),
     authors: [],
     themes: [],
   };
 }
 
 /**
- * Встраивает или обновляет одобренную тему и автора внутри структуры `catalog.json`.
+ * Встраивает или обновляет одобренную тему, автора и (при одобрении) новую категорию внутри `catalog.json`.
  */
-export function mergeThemeIntoCatalog(existingCatalog, catalogEntry, { now = new Date(), botUrl = '' } = {}) {
+export function mergeThemeIntoCatalog(
+  existingCatalog,
+  catalogEntry,
+  { now = new Date(), botUrl = '', approvedCategoryLabel = '' } = {},
+) {
   const base =
     existingCatalog && typeof existingCatalog === 'object' && !Array.isArray(existingCatalog)
       ? structuredClone(existingCatalog)
@@ -77,12 +110,43 @@ export function mergeThemeIntoCatalog(existingCatalog, catalogEntry, { now = new
     base.botUrl = botUrl;
   }
 
+  base.categories = mergeKnownCategories(base.categories);
   if (!Array.isArray(base.authors)) base.authors = [];
   if (!Array.isArray(base.themes)) base.themes = [];
 
   const entry = structuredClone(catalogEntry);
   entry.publishedAt = nowIso;
   entry.isNew = true;
+  if (entry.features && typeof entry.features === 'object') {
+    delete entry.features.fpsRating;
+  }
+  if (!Array.isArray(entry.styles)) {
+    entry.styles = ['art'];
+  }
+
+  // Если Слопи нажала «✅ Одобрить + добавить категорию» — создаём безопасный slug, добавляем в catalog.categories[] и в theme.styles[]
+  let addedCategory = null;
+  const cleanSuggested = sanitizeSuggestedCategory(approvedCategoryLabel);
+  if (cleanSuggested) {
+    const byLabel = base.categories.find(
+      (c) => c.label.toLowerCase() === cleanSuggested.toLowerCase(),
+    );
+    let catId = byLabel ? byLabel.id : slugifyCategoryId(cleanSuggested);
+    const byId = base.categories.find((c) => c.id === catId);
+
+    if (!byLabel && !byId) {
+      addedCategory = { id: catId, label: cleanSuggested };
+      base.categories.push(addedCategory);
+    } else {
+      const matched = byLabel || byId;
+      catId = matched.id;
+      addedCategory = { id: matched.id, label: matched.label };
+    }
+
+    if (!entry.styles.includes(catId)) {
+      entry.styles.push(catId);
+    }
+  }
 
   // Обновляем или добавляем автора, сохраняя флаг verified: true, если автор уже верифицирован
   const authorIdx = base.authors.findIndex(
@@ -94,13 +158,24 @@ export function mergeThemeIntoCatalog(existingCatalog, catalogEntry, { now = new
   if (authorIdx >= 0) {
     const prevAuthor = base.authors[authorIdx];
     const verified = Boolean(prevAuthor.verified || entry.author.verified);
+    const nextUrl = entry.author.url || prevAuthor.url || '';
+    const nextChannelTitle = entry.author.url
+      ? entry.author.channelTitle || prevAuthor.channelTitle || ''
+      : prevAuthor.channelTitle || '';
     entry.author.verified = verified;
+    if (nextUrl && !entry.author.url) {
+      entry.author.url = nextUrl;
+    }
+    if (nextChannelTitle && !entry.author.channelTitle) {
+      entry.author.channelTitle = nextChannelTitle;
+    }
     base.authors[authorIdx] = {
       ...prevAuthor,
       id: prevAuthor.id || entry.author.id,
       name: entry.author.name || prevAuthor.name,
       handle: entry.author.handle || prevAuthor.handle,
-      url: entry.author.url || prevAuthor.url || '',
+      url: nextUrl,
+      ...(nextChannelTitle ? { channelTitle: nextChannelTitle } : {}),
       verified,
     };
   } else {
@@ -112,6 +187,7 @@ export function mergeThemeIntoCatalog(existingCatalog, catalogEntry, { now = new
       role: 'Автор темы',
       bio: '',
       url: entry.author.url || '',
+      ...(entry.author.channelTitle ? { channelTitle: entry.author.channelTitle } : {}),
       accentColor: entry.palette?.[2] || entry.palette?.[0] || '#58b982',
       avatar: '',
     });
@@ -130,7 +206,7 @@ export function mergeThemeIntoCatalog(existingCatalog, catalogEntry, { now = new
     base.themes.unshift(entry);
   }
 
-  return { updatedCatalog: base, publishedEntry: entry };
+  return { updatedCatalog: base, publishedEntry: entry, addedCategory };
 }
 
 /**
@@ -185,10 +261,22 @@ export function createPublisher(
     await writeFileAtomic(catalogCachePath, buf);
   }
 
+  async function getKnownCategories() {
+    try {
+      const cat = await readCachedOrSeedCatalog();
+      return mergeKnownCategories(cat?.categories);
+    } catch {
+      return mergeKnownCategories([]);
+    }
+  }
+
   /**
    * Публикует проверенную заявку (`catalogEntry` + бинарные `assets`) согласно `STORAGE_MODE`.
    */
-  async function publishApprovedTheme({ catalogEntry, assets }, { now = new Date() } = {}) {
+  async function publishApprovedTheme(
+    { catalogEntry, assets, approvedCategoryLabel = '' },
+    { now = new Date() } = {},
+  ) {
     return withPublishLock(async () => {
       const slug = catalogEntry.slug;
       if (!isValidSlug(slug)) {
@@ -247,10 +335,14 @@ export function createPublisher(
         }
       }
 
-      const { updatedCatalog, publishedEntry } = mergeThemeIntoCatalog(
+      const { updatedCatalog, publishedEntry, addedCategory } = mergeThemeIntoCatalog(
         currentCatalog,
         catalogEntry,
-        { now, botUrl: config.telegram?.botUrl || '' },
+        {
+          now,
+          botUrl: config.telegram?.botUrl || '',
+          approvedCategoryLabel,
+        },
       );
 
       // UTF-8 без BOM
@@ -293,6 +385,8 @@ export function createPublisher(
         slug,
         catalogVersion: updatedCatalog.catalogVersion,
         publishedAt: publishedEntry.publishedAt,
+        publishedEntry,
+        addedCategory,
         themeUrl: `${config.publicBaseUrl}/?theme=${encodeURIComponent(slug)}`,
         catalogUrl: `${config.publicBaseUrl}/catalog.json`,
         vpsWritten: writeToVps,
@@ -303,6 +397,7 @@ export function createPublisher(
 
   return {
     publishApprovedTheme,
+    getKnownCategories,
     readLocalCatalog,
     readCachedOrSeedCatalog,
     catalogCachePath,

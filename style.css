@@ -1130,7 +1130,7 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
     color: #361d24;
 }
 
-.sttg-ear-fps {
+.sttg-ear-count {
     color: var(--sttg-accent-2);
     font-weight: 700;
 }
@@ -1395,11 +1395,61 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
 }
 
 .sttg-card-title {
+    flex: 1 1 auto;
+    min-width: 0;
     font-size: 16px;
     font-weight: 700;
     line-height: 1.28;
     color: var(--sttg-text);
     cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.sttg-card-author-group {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 5px;
+    flex-shrink: 0;
+    max-width: 60%;
+}
+
+.sttg-tgk-link {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-family: var(--sttg-font-mono) !important;
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    white-space: nowrap;
+    color: #7cc4fa !important;
+    background: rgba(56, 152, 236, 0.13);
+    border: 1px solid rgba(96, 178, 248, 0.36);
+    transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.sttg-tgk-link:hover {
+    background: rgba(56, 152, 236, 0.24);
+    border-color: #7cc4fa;
+    color: #ffffff !important;
+    transform: translateY(-1px);
+}
+
+.sttg-shell[data-sttg-skin="bloom"] .sttg-tgk-link {
+    color: #1f4e70 !important;
+    background: #dfeef9;
+    border: 1px solid rgba(31, 78, 112, 0.38);
+}
+
+.sttg-shell[data-sttg-skin="bloom"] .sttg-tgk-link:hover {
+    background: #eb5e91;
+    border-color: #22201e;
+    color: #ffffff !important;
 }
 
 .sttg-shell[data-sttg-skin="bloom"] .sttg-card-title {
@@ -1512,6 +1562,12 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
     background: transparent;
 }
 
+.sttg-pill-suggested {
+    border-style: dashed;
+    border-color: var(--sttg-accent);
+    color: var(--sttg-accent);
+}
+
 .sttg-card-actions {
     margin-top: auto;
     padding-top: 4px;
@@ -1541,6 +1597,12 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
 .sttg-btn-lg {
     padding: 11px 18px !important;
     font-size: 13.5px !important;
+}
+
+.sttg-btn-xs {
+    padding: 4px 10px !important;
+    border-radius: 999px !important;
+    font-size: 11.5px !important;
 }
 
 .sttg-btn-primary {
@@ -1698,6 +1760,15 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
     font-family: var(--sttg-font-mono) !important;
     font-size: 12px;
     color: var(--sttg-muted);
+    margin-top: 3px;
+}
+
+.sttg-author-handle-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-top: 4px;
 }
 
 .sttg-author-bio {

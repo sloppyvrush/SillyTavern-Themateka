@@ -13,11 +13,15 @@ import { startService } from '../index.mjs';
 import { parseThemePackBuffer, parseThemeZipBuffer } from '../pack-normalizer.mjs';
 import { createPublisher } from '../publisher.mjs';
 import {
+  DEFAULT_STYLE_CATEGORIES,
   auditCustomCss,
   auditStThemeObject,
   detectBom,
   escapeHtml,
+  normalizeAuthorChannel,
   parseSafeJsonBuffer,
+  sanitizeHttpsUrl,
+  slugifyCategoryId,
   validateImageBuffer,
 } from '../security.mjs';
 import { createGalleryServer } from '../server.mjs';
@@ -1329,6 +1333,596 @@ test('STORAGE_MODE=github_ssh: пуш через Git без PAT-токена о�
       encoding: 'utf8',
     });
     assert.match(pagesIndex, /Themateka Pages/);
+  } finally {
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('Нормализация ТГК (@канал -> https://t.me/канал), 12 базовых категорий и 0 упоминаний FPS / fpsRating', () => {
+  // 1. Ровно 12 синхронизированных базовых категорий
+  assert.deepEqual(
+    DEFAULT_STYLE_CATEGORIES.map((c) => c.id),
+    [
+      'minimalism',
+      'art',
+      'custom-layout',
+      'doomer',
+      'fantasy',
+      'gothic',
+      'scifi',
+      'retro',
+      'cozy',
+      'anime',
+      'fandom',
+      'holiday',
+    ],
+  );
+
+  // 2. Нормализация @канал и t.me/канал -> https://t.me/канал и отсечение опасных/битых ссылок
+  const fromAt = normalizeAuthorChannel('@my_channel');
+  assert.equal(fromAt.ok, true);
+  assert.equal(fromAt.url, 'https://t.me/my_channel');
+  assert.equal(fromAt.channelTitle, 'my_channel');
+
+  const fromShort = normalizeAuthorChannel('t.me/sillysloppy');
+  assert.equal(fromShort.ok, true);
+  assert.equal(fromShort.url, 'https://t.me/sillysloppy');
+  assert.equal(fromShort.channelTitle, 'sillysloppy');
+
+  const fromPreview = normalizeAuthorChannel('https://t.me/s/sillysloppy');
+  assert.equal(fromPreview.ok, true);
+  assert.equal(fromPreview.url, 'https://t.me/sillysloppy');
+  assert.equal(fromPreview.channelTitle, 'sillysloppy');
+
+  assert.equal(normalizeAuthorChannel('javascript:alert(1)').ok, false);
+  assert.equal(normalizeAuthorChannel('http://evil.example/phish').ok, false);
+  assert.equal(normalizeAuthorChannel('https://t.me/').ok, false);
+  assert.equal(normalizeAuthorChannel('@').ok, false);
+  assert.equal(sanitizeHttpsUrl('@sillysloppy'), 'https://t.me/sillysloppy');
+  assert.equal(sanitizeHttpsUrl('javascript:alert(1)'), '');
+
+  // 3. Проверка чтения author.url + meta.suggestedCategory из theme-pack.json и отсутствия fpsRating
+  const pack = parseThemePackBuffer(
+    Buffer.from(
+      JSON.stringify({
+        packFormat: 'st-theme-gallery-pack/v1',
+        meta: {
+          title: 'Неоновый дождь',
+          author: { name: 'CyberFox', handle: '@cyber_fox', url: '@cyber_fox_tg' },
+          styles: ['scifi', 'gothic', 'anime'],
+          suggestedCategory: 'Нуар / Детектив',
+          colors: ['blue', 'purple'],
+          features: { animated: true },
+        },
+        stTheme: {
+          name: 'Неоновый дождь',
+          chat_tint_color: '#0d1021',
+          main_text_color: '#e6ecff',
+          custom_css: '#chat { background: #0d1021; }',
+        },
+        previews: { desktop: TINY_PNG_DATA_URL },
+      }),
+      'utf8',
+    ),
+  );
+  assert.equal(pack.ok, true, pack.errors.join('; '));
+  assert.equal(pack.catalogEntry.author.url, 'https://t.me/cyber_fox_tg');
+  assert.equal(pack.catalogEntry.author.channelTitle, 'cyber_fox_tg');
+  assert.deepEqual(pack.catalogEntry.styles, ['scifi', 'gothic', 'anime']);
+  assert.equal(pack.suggestedCategory, 'Нуар / Детектив');
+  assert.equal('fpsRating' in pack.catalogEntry.features, false);
+  assert.equal(slugifyCategoryId('Нуар / Детектив'), 'nuar-detektiv');
+
+  // 4. В исходниках server-and-bot/*.mjs нет плашек FPS
+  const prodFiles = fs
+    .readdirSync(backendRoot)
+    .filter((f) => f.endsWith('.mjs'))
+    .map((f) => path.join(backendRoot, f));
+  for (const file of prodFiles) {
+    const src = fs.readFileSync(file, 'utf8');
+    assert.ok(!/\b160\+\s*FPS\b|\b60\+\s*FPS\b|\b144\+\s*FPS\b/i.test(src), `Найдена плашка FPS в ${file}`);
+  }
+});
+
+test('UX бота: кнопка «⬅ Назад» с сохранением черновика в /submit и /bug, шаг ТГК и оба варианта одобрения предложенной категории в main + gh-pages', async () => {
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'sttg-ux-'));
+  const bareRepo = path.join(tmpRoot, 'origin.git');
+  const seedWork = path.join(tmpRoot, 'seed-work');
+  const dataDir = path.join(tmpRoot, 'bot-data');
+
+  const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 'sloppyvrush',
+    GIT_AUTHOR_EMAIL: '',
+    GIT_COMMITTER_NAME: 'sloppyvrush',
+    GIT_COMMITTER_EMAIL: '',
+  };
+
+  try {
+    execFileSync('git', ['init', '--bare', bareRepo], { env: gitEnv });
+    execFileSync('git', ['init', seedWork], { env: gitEnv });
+    execFileSync('git', ['-C', seedWork, 'remote', 'add', 'origin', bareRepo], { env: gitEnv });
+
+    const seedCat = {
+      schemaVersion: 1,
+      catalogVersion: '2026.12.17-1',
+      updatedAt: '2026-12-17T10:00:00Z',
+      title: 'Тематека · Themateka',
+      botUrl: 'https://t.me/SloppyHelper_bot',
+      categories: DEFAULT_STYLE_CATEGORIES,
+      authors: [{ id: 'slopi', name: 'Slopi', handle: '@Slopi', url: 'https://t.me/sillysloppy', channelTitle: 'sillysloppy', verified: true }],
+      themes: [],
+    };
+
+    execFileSync('git', ['-C', seedWork, 'checkout', '-b', 'main'], { env: gitEnv });
+    await fsp.mkdir(path.join(seedWork, 'site'), { recursive: true });
+    await fsp.writeFile(path.join(seedWork, 'site', 'index.html'), '<h1>Themateka</h1>', 'utf8');
+    await fsp.writeFile(path.join(seedWork, 'site', 'catalog.json'), JSON.stringify(seedCat, null, 2), 'utf8');
+    execFileSync('git', ['-C', seedWork, 'add', '-A'], { env: gitEnv });
+    execFileSync(
+      'git',
+      ['-C', seedWork, '-c', 'user.name=sloppyvrush', '-c', 'user.email=none', 'commit', '--author=sloppyvrush <>', '-m', 'seed main'],
+      { env: gitEnv },
+    );
+    execFileSync('git', ['-C', seedWork, 'push', 'origin', 'HEAD:refs/heads/main'], { env: gitEnv });
+
+    execFileSync('git', ['-C', seedWork, 'checkout', '--orphan', 'gh-pages'], { env: gitEnv });
+    execFileSync('git', ['-C', seedWork, 'rm', '-rf', '.'], { env: gitEnv });
+    await fsp.writeFile(path.join(seedWork, '.nojekyll'), '', 'utf8');
+    await fsp.writeFile(path.join(seedWork, 'index.html'), '<h1>Themateka Pages</h1>', 'utf8');
+    await fsp.writeFile(path.join(seedWork, 'catalog.json'), JSON.stringify(seedCat, null, 2), 'utf8');
+    execFileSync('git', ['-C', seedWork, 'add', '-A'], { env: gitEnv });
+    execFileSync(
+      'git',
+      ['-C', seedWork, '-c', 'user.name=sloppyvrush', '-c', 'user.email=none', 'commit', '--author=sloppyvrush <>', '-m', 'seed gh-pages'],
+      { env: gitEnv },
+    );
+    execFileSync('git', ['-C', seedWork, 'push', 'origin', 'HEAD:refs/heads/gh-pages'], { env: gitEnv });
+
+    const ADMIN_ID = 700100900;
+    const USER_A = 200300400;
+    const USER_B = 200300401;
+
+    const cfg = loadConfig({
+      STORAGE_MODE: 'github_ssh',
+      GITHUB_REPO: 'sloppyvrush/SillyTavern-Themateka',
+      GITHUB_BRANCH: 'main',
+      GITHUB_PAGES_BRANCH: 'gh-pages',
+      GIT_REMOTE_URL: bareRepo,
+      DATA_DIR: dataDir,
+      SITE_DIR: path.join(tmpRoot, 'no-site'),
+      TELEGRAM_BOT_TOKEN: '777888:MOCK_UX_TOKEN',
+      TELEGRAM_BOT_USERNAME: 'SloppyHelper_bot',
+      ADMIN_TELEGRAM_ID: String(ADMIN_ID),
+      GITHUB_TOKEN: '<REDACTED>',
+    });
+
+    const tgFiles = new Map();
+    const tgCalls = [];
+    async function mockFetch(urlStr, init = {}) {
+      if (urlStr.startsWith('https://api.telegram.org/bot')) {
+        const method = urlStr.split('/').pop();
+        let payload = null;
+        if (typeof init.body === 'string') payload = JSON.parse(init.body);
+        else if (init.body instanceof FormData) {
+          payload = {};
+          for (const [k, v] of init.body.entries()) {
+            payload[k] = typeof v === 'string' ? v : `[Blob:${v.name || 'blob'}]`;
+          }
+        }
+        tgCalls.push({ method, payload });
+        if (method === 'getFile') {
+          const buf = tgFiles.get(payload.file_id);
+          return new Response(
+            JSON.stringify({ ok: true, result: { file_id: payload.file_id, file_size: buf.length, file_path: payload.file_id } }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({ ok: true, result: method === 'sendMediaGroup' ? [{ message_id: 1 }] : { message_id: tgCalls.length + 10 } }),
+          { status: 200 },
+        );
+      }
+      if (urlStr.startsWith('https://api.telegram.org/file/bot')) {
+        return new Response(tgFiles.get(urlStr.split('/').pop()), { status: 200 });
+      }
+      throw new Error(`Unexpected URL: ${urlStr}`);
+    }
+
+    const pub = createPublisher(cfg);
+    const bot = createModerationBot(cfg, { publisher: pub, fetchImpl: mockFetch });
+
+    const flattenButtons = (kb) => (kb?.inline_keyboard || []).flat().map((b) => b.text);
+    const hasBackButton = (kb) => flattenButtons(kb).some((t) => t.includes('⬅ Назад'));
+
+    // --- А. Проверка «⬅ Назад» и сохранения черновика в /bug ---
+    await bot.processUpdate({
+      update_id: 1,
+      message: { message_id: 1, from: { id: USER_A, username: 'noir_maker', first_name: 'Noir' }, chat: { id: USER_A }, text: '/bug' },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup), 'Шаг 1 /bug должен содержать кнопку «⬅ Назад»');
+
+    await bot.processUpdate({
+      update_id: 2,
+      callback_query: {
+        id: 'cb_bug_p',
+        from: { id: USER_A, username: 'noir_maker' },
+        data: 'bug:proj:themateka',
+        message: { message_id: 11, chat: { id: USER_A } },
+      },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup), 'Шаг 2 /bug должен содержать кнопку «⬅ Назад»');
+
+    await bot.processUpdate({
+      update_id: 3,
+      message: {
+        message_id: 2,
+        from: { id: USER_A, username: 'noir_maker' },
+        chat: { id: USER_A },
+        text: 'Кнопка фильтра чуть съехала на узком экране',
+      },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup));
+
+    // Нажимаем «⬅ Назад» из описания бага к выбору проекта — выбранный проект сохранён и показан «Сейчас указано: ...»!
+    await bot.processUpdate({
+      update_id: 4,
+      callback_query: {
+        id: 'cb_bug_back',
+        from: { id: USER_A, username: 'noir_maker' },
+        data: 'bug:back',
+        message: { message_id: 12, chat: { id: USER_A } },
+      },
+    });
+    assert.match(tgCalls.at(-1).payload.text, /Сейчас указано:.*Тематека/);
+    assert.ok(flattenButtons(tgCalls.at(-1).payload.reply_markup).some((t) => t.includes('Далее')));
+
+    // Возвращаемся через «Далее» — текст описания тоже сохранён!
+    await bot.processUpdate({
+      update_id: 5,
+      callback_query: {
+        id: 'cb_bug_next',
+        from: { id: USER_A, username: 'noir_maker' },
+        data: 'bug:next_collect',
+        message: { message_id: 12, chat: { id: USER_A } },
+      },
+    });
+    assert.match(tgCalls.at(-1).payload.text, /Сейчас указано:.*Кнопка фильтра чуть съехала/);
+
+    // --- Б. Полный пошаговый /submit с возвратами «⬅ Назад», шагом ТГК (@канал -> https://t.me/канал) и предложением новой категории ---
+    tgFiles.set('ux_prev_pc', TINY_PNG_BUF);
+    tgFiles.set(
+      'ux_theme_json',
+      Buffer.from(JSON.stringify({ name: 'Дождь на Фонтанке', chat_tint_color: '#14161d', custom_css: '#chat { color: #d8dce8; }' }), 'utf8'),
+    );
+
+    await bot.processUpdate({
+      update_id: 10,
+      message: { message_id: 10, from: { id: USER_A, username: 'noir_maker', first_name: 'Noir' }, chat: { id: USER_A }, text: '/submit' },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup));
+
+    await bot.processUpdate({
+      update_id: 11,
+      callback_query: {
+        id: 'cb_w_start',
+        from: { id: USER_A, username: 'noir_maker', first_name: 'Noir' },
+        data: 'wiz:start_steps',
+        message: { message_id: 20, chat: { id: USER_A } },
+      },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup), 'Шаг названия должен иметь «⬅ Назад»');
+
+    // Вводим черновик названия с опечаткой
+    await bot.processUpdate({
+      update_id: 12,
+      message: {
+        message_id: 12,
+        from: { id: USER_A, username: 'noir_maker', first_name: 'Noir' },
+        chat: { id: USER_A },
+        text: 'Опечатка в названии | Старое описание',
+      },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup), 'Шаг автора должен иметь «⬅ Назад»');
+
+    // Нажимаем «⬅ Назад» к названию, видим «Сейчас указано: Опечатка в названии» и исправляем название!
+    await bot.processUpdate({
+      update_id: 13,
+      callback_query: {
+        id: 'cb_w_back1',
+        from: { id: USER_A, username: 'noir_maker' },
+        data: 'wiz:back',
+        message: { message_id: 22, chat: { id: USER_A } },
+      },
+    });
+    assert.match(tgCalls.at(-1).payload.text, /Сейчас указано:.*Опечатка в названии/);
+
+    await bot.processUpdate({
+      update_id: 14,
+      message: {
+        message_id: 14,
+        from: { id: USER_A, username: 'noir_maker' },
+        chat: { id: USER_A },
+        text: 'Дождь на Фонтанке | Детективная тема с мокрым асфальтом',
+      },
+    });
+
+    // Вводим название/ник креатора -> попадаем на шаг ТГ-канала (ТГК)
+    await bot.processUpdate({
+      update_id: 15,
+      message: {
+        message_id: 15,
+        from: { id: USER_A, username: 'noir_maker' },
+        chat: { id: USER_A },
+        text: 'Noir Studio | @noir_maker',
+      },
+    });
+    const channelStepMsg = tgCalls.at(-1);
+    assert.match(channelStepMsg.payload.text, /Отправь ссылку на твой Telegram-канал \/ группу/);
+    assert.ok(hasBackButton(channelStepMsg.payload.reply_markup));
+    assert.ok(flattenButtons(channelStepMsg.payload.reply_markup).some((t) => t.includes('Пропустить (нет канала)')));
+
+    // Пробуем прислать javascript: ссылку — бот режет её и оставляет на шаге канала!
+    await bot.processUpdate({
+      update_id: 16,
+      message: {
+        message_id: 16,
+        from: { id: USER_A, username: 'noir_maker' },
+        chat: { id: USER_A },
+        text: 'javascript:alert(1)',
+      },
+    });
+    assert.match(tgCalls.at(-1).payload.text, /⛔/);
+
+    // Отправляем @noir_tg_club -> автоматически превращается в https://t.me/noir_tg_club и открывает 12 категорий + «➕ Предложить свою категорию»!
+    await bot.processUpdate({
+      update_id: 17,
+      message: {
+        message_id: 17,
+        from: { id: USER_A, username: 'noir_maker' },
+        chat: { id: USER_A },
+        text: '@noir_tg_club',
+      },
+    });
+    const stylesMsg = tgCalls.at(-1);
+    assert.match(stylesMsg.payload.text, /https:\/\/t\.me\/noir_tg_club/);
+    const styleBtns = flattenButtons(stylesMsg.payload.reply_markup);
+    assert.ok(hasBackButton(stylesMsg.payload.reply_markup));
+    assert.ok(styleBtns.some((t) => t.includes('➕ Предложить свою категорию')));
+    assert.ok(styleBtns.some((t) => t.includes('Готика / Дарк')));
+    assert.ok(styleBtns.some((t) => t.includes('Киберпанк / Sci-Fi')));
+    assert.ok(styleBtns.some((t) => t.includes('Ретро / Винтаж / Y2K')));
+    assert.ok(styleBtns.some((t) => t.includes('Уютные / Пастель')));
+    assert.ok(styleBtns.some((t) => t.includes('Аниме / Новелла')));
+    assert.ok(styleBtns.some((t) => t.includes('Игры / Фандомы')));
+
+    // Проверим «⬅ Назад» с категорий обратно на ТГК — ссылка https://t.me/noir_tg_club сохранена, нажимаем «Далее»!
+    await bot.processUpdate({
+      update_id: 18,
+      callback_query: {
+        id: 'cb_w_back_ch',
+        from: { id: USER_A, username: 'noir_maker' },
+        data: 'wiz:back',
+        message: { message_id: 25, chat: { id: USER_A } },
+      },
+    });
+    assert.match(tgCalls.at(-1).payload.text, /Сейчас указано:.*https:\/\/t\.me\/noir_tg_club/);
+
+    await bot.processUpdate({
+      update_id: 19,
+      callback_query: {
+        id: 'cb_w_next_st',
+        from: { id: USER_A, username: 'noir_maker' },
+        data: 'wiz:next',
+        message: { message_id: 25, chat: { id: USER_A } },
+      },
+    });
+
+    // Выбираем стандартную категорию gothic + нажимаем «➕ Предложить свою категорию» -> «Нуар / Детектив»
+    await bot.processUpdate({
+      update_id: 20,
+      callback_query: {
+        id: 'cb_w_gothic',
+        from: { id: USER_A, username: 'noir_maker' },
+        data: 'wiz:style:gothic',
+        message: { message_id: 25, chat: { id: USER_A } },
+      },
+    });
+    await bot.processUpdate({
+      update_id: 21,
+      callback_query: {
+        id: 'cb_w_sug',
+        from: { id: USER_A, username: 'noir_maker' },
+        data: 'wiz:suggest_cat',
+        message: { message_id: 25, chat: { id: USER_A } },
+      },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup));
+
+    await bot.processUpdate({
+      update_id: 22,
+      message: {
+        message_id: 22,
+        from: { id: USER_A, username: 'noir_maker' },
+        chat: { id: USER_A },
+        text: 'Нуар / Детектив',
+      },
+    });
+    assert.match(tgCalls.at(-1).payload.text, /Нуар \/ Детектив/);
+
+    // Проходим цвета, флаги, превью ПК, пропуск мобильного превью, JSON темы и отправку
+    await bot.processUpdate({
+      update_id: 23,
+      callback_query: { id: 'cb_st_done', from: { id: USER_A }, data: 'wiz:styles_done', message: { message_id: 30, chat: { id: USER_A } } },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup));
+
+    await bot.processUpdate({
+      update_id: 24,
+      callback_query: { id: 'cb_cl_done', from: { id: USER_A }, data: 'wiz:colors_done', message: { message_id: 30, chat: { id: USER_A } } },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup));
+
+    await bot.processUpdate({
+      update_id: 25,
+      callback_query: { id: 'cb_fl_done', from: { id: USER_A }, data: 'wiz:flags_done', message: { message_id: 30, chat: { id: USER_A } } },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup));
+
+    await bot.processUpdate({
+      update_id: 26,
+      message: {
+        message_id: 26,
+        from: { id: USER_A, username: 'noir_maker' },
+        chat: { id: USER_A },
+        photo: [{ file_id: 'ux_prev_pc', width: 1280, height: 720 }],
+      },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup));
+
+    await bot.processUpdate({
+      update_id: 27,
+      callback_query: { id: 'cb_sk_mob', from: { id: USER_A }, data: 'wiz:skip_mobile_preview', message: { message_id: 32, chat: { id: USER_A } } },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup));
+
+    await bot.processUpdate({
+      update_id: 28,
+      message: {
+        message_id: 28,
+        from: { id: USER_A, username: 'noir_maker' },
+        chat: { id: USER_A },
+        document: { file_id: 'ux_theme_json', file_name: 'theme.json' },
+      },
+    });
+    assert.ok(hasBackButton(tgCalls.at(-1).payload.reply_markup));
+
+    await bot.processUpdate({
+      update_id: 29,
+      callback_query: { id: 'cb_fin', from: { id: USER_A }, data: 'wiz:finish_now', message: { message_id: 35, chat: { id: USER_A } } },
+    });
+
+    // --- В. Проверяем карточку модерации для Слопи: уведомление о новой категории и ДВЕ кнопки одобрения ---
+    const modCardA = tgCalls.find(
+      (c) =>
+        c.method === 'sendMessage' &&
+        String(c.payload.chat_id) === String(ADMIN_ID) &&
+        c.payload.text.includes('Дождь на Фонтанке'),
+    );
+    assert.ok(modCardA, 'Слопи должна получить карточку модерации');
+    assert.ok(
+      modCardA.payload.text.includes('💡 Креатор предложил добавить новую категорию: «Нуар / Детектив»'),
+    );
+    assert.ok(modCardA.payload.text.includes('https://t.me/noir_tg_club'));
+    assert.ok(!/FPS/i.test(modCardA.payload.text), 'В карточке модерации не должно быть FPS');
+
+    const modBtnsA = flattenButtons(modCardA.payload.reply_markup);
+    assert.ok(modBtnsA.includes('✅ Одобрить + добавить категорию'));
+    assert.ok(modBtnsA.includes('✅ Одобрить (без новой категории)'));
+    assert.ok(modBtnsA.some((t) => t.includes('На доработку')));
+    assert.ok(modBtnsA.some((t) => t.includes('Отклонить')));
+
+    const approveCatData = modCardA.payload.reply_markup.inline_keyboard[0][0].callback_data;
+    assert.match(approveCatData, /^mod:approve_cat:s_[a-f0-9]+$/);
+
+    // Вариант 1: Слопи нажимает «✅ Одобрить + добавить категорию» -> категория добавляется в catalog.categories[] и theme.styles[] в main + gh-pages!
+    await bot.processUpdate({
+      update_id: 30,
+      callback_query: {
+        id: 'cb_mod_add_cat',
+        from: { id: ADMIN_ID, username: 'sillysloppy' },
+        data: approveCatData,
+        message: { message_id: 40, chat: { id: ADMIN_ID } },
+      },
+    });
+
+    const mainCatAfterA = JSON.parse(
+      execFileSync('git', ['--git-dir', bareRepo, 'show', 'main:site/catalog.json'], { encoding: 'utf8' }),
+    );
+    const pagesCatAfterA = JSON.parse(
+      execFileSync('git', ['--git-dir', bareRepo, 'show', 'gh-pages:catalog.json'], { encoding: 'utf8' }),
+    );
+    assert.ok(
+      mainCatAfterA.categories.some((c) => c.id === 'nuar-detektiv' && c.label === 'Нуар / Детектив'),
+      'Новая категория должна появиться в main:site/catalog.json -> categories[]',
+    );
+    assert.ok(
+      pagesCatAfterA.categories.some((c) => c.id === 'nuar-detektiv' && c.label === 'Нуар / Детектив'),
+      'Новая категория должна появиться в gh-pages:catalog.json -> categories[]',
+    );
+    assert.ok(mainCatAfterA.themes[0].styles.includes('nuar-detektiv'));
+    assert.equal(mainCatAfterA.themes[0].author.url, 'https://t.me/noir_tg_club');
+    assert.equal(mainCatAfterA.themes[0].author.channelTitle, 'noir_tg_club');
+    assert.equal('fpsRating' in mainCatAfterA.themes[0].features, false);
+
+    // --- Г. Вариант 2: Второй креатор присылает theme-pack.json с meta.suggestedCategory, а Слопи нажимает «✅ Одобрить (без новой категории)» ---
+    const packB = Buffer.from(
+      JSON.stringify({
+        packFormat: 'st-theme-gallery-pack/v1',
+        meta: {
+          title: 'Летний ветер',
+          author: { name: 'Breeze', handle: '@breeze_ui', url: 't.me/breeze_themes' },
+          styles: ['cozy', 'nuar-detektiv'], // динамическая категория из catalog.categories[] тоже подхватывается!
+          suggestedCategory: 'Сверхредкий жанр',
+          colors: ['green', 'light'],
+        },
+        stTheme: {
+          name: 'Летний ветер',
+          chat_tint_color: '#eef5ef',
+          main_text_color: '#203024',
+          custom_css: '#chat { background: #eef5ef; }',
+        },
+        previews: { desktop: TINY_PNG_DATA_URL },
+      }),
+      'utf8',
+    );
+    tgFiles.set('pack_b', packB);
+
+    await bot.processUpdate({
+      update_id: 31,
+      message: {
+        message_id: 31,
+        from: { id: USER_B, username: 'breeze_ui', first_name: 'Breeze' },
+        chat: { id: USER_B },
+        document: { file_id: 'pack_b', file_name: 'theme-pack.json' },
+      },
+    });
+
+    const modCardB = tgCalls.find(
+      (c) =>
+        c.method === 'sendMessage' &&
+        String(c.payload.chat_id) === String(ADMIN_ID) &&
+        c.payload.text.includes('Летний ветер'),
+    );
+    assert.ok(
+      modCardB.payload.text.includes('💡 Креатор предложил добавить новую категорию: «Сверхредкий жанр»'),
+    );
+    const approveNoCatData = modCardB.payload.reply_markup.inline_keyboard[1][0].callback_data;
+    assert.match(approveNoCatData, /^mod:approve_nocat:s_[a-f0-9]+$/);
+
+    await bot.processUpdate({
+      update_id: 32,
+      callback_query: {
+        id: 'cb_mod_no_cat',
+        from: { id: ADMIN_ID, username: 'sillysloppy' },
+        data: approveNoCatData,
+        message: { message_id: 50, chat: { id: ADMIN_ID } },
+      },
+    });
+
+    const mainCatAfterB = JSON.parse(
+      execFileSync('git', ['--git-dir', bareRepo, 'show', 'main:site/catalog.json'], { encoding: 'utf8' }),
+    );
+    assert.equal(
+      mainCatAfterB.categories.some((c) => c.label === 'Сверхредкий жанр'),
+      false,
+      'При нажатии «Одобрить (без новой категории)» предложенная категория НЕ должна добавляться в catalog.categories[]',
+    );
+    const breezeTheme = mainCatAfterB.themes.find((t) => t.slug === 'letniy-veter');
+    assert.ok(breezeTheme);
+    assert.deepEqual(breezeTheme.styles, ['cozy', 'nuar-detektiv']);
+    assert.equal(breezeTheme.author.url, 'https://t.me/breeze_themes');
+    assert.equal(breezeTheme.author.channelTitle, 'breeze_themes');
   } finally {
     await fsp.rm(tmpRoot, { recursive: true, force: true });
   }

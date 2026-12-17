@@ -4,11 +4,13 @@ import {
   ALLOWED_STYLES,
   auditStThemeObject,
   decodeSafeImageDataUrl,
+  isValidCategorySlug,
   isValidHexColor,
   isValidSlug,
+  normalizeAuthorChannel,
   parseSafeJsonBuffer,
   sanitizeCapabilities,
-  sanitizeHttpsUrl,
+  sanitizeSuggestedCategory,
   slugify,
   validateImageBuffer,
 } from './security.mjs';
@@ -70,6 +72,7 @@ export function normalizeAndValidateSubmission(
     wallpaperMobileBuf = null,
     submitterTelegram = null,
     allowOwnerCapabilities = false,
+    extraAllowedStyles = null,
   },
   limits = {},
 ) {
@@ -122,12 +125,30 @@ export function normalizeAndValidateSubmission(
   )
     .trim()
     .slice(0, 60);
-  const authorId = slugify(handle.replace(/^@/, ''), 'creator');
-  const authorUrl = sanitizeHttpsUrl(meta.author?.url || meta.authorUrl || '');
+  const authorId = slugify(handle.replace(/^@/, '') || authorName, 'creator');
+  const rawAuthorUrl =
+    meta.author?.url ?? meta.authorUrl ?? meta.author?.channel ?? meta.authorChannel ?? '';
+  const rawChannelTitle = meta.author?.channelTitle ?? meta.authorChannelTitle ?? '';
+  const channelNorm = normalizeAuthorChannel(
+    typeof rawAuthorUrl === 'string' ? rawAuthorUrl : '',
+    typeof rawChannelTitle === 'string' ? rawChannelTitle : '',
+  );
+  const authorUrl = channelNorm.ok ? channelNorm.url : '';
+  const authorChannelTitle = channelNorm.ok && channelNorm.url ? channelNorm.channelTitle : '';
 
-  // 4. Стили, цвета, палитра, теги
+  // 4. Стили, предложенная категория, цвета, палитра, теги
+  const allowedStyleSet = new Set(ALLOWED_STYLES);
+  if (extraAllowedStyles) {
+    for (const item of extraAllowedStyles) {
+      const id = typeof item === 'string' ? item.trim().toLowerCase() : String(item?.id || '').trim().toLowerCase();
+      if (isValidCategorySlug(id)) {
+        allowedStyleSet.add(id);
+      }
+    }
+  }
+
   const styles = Array.isArray(meta.styles)
-    ? [...new Set(meta.styles.map((s) => String(s).trim().toLowerCase()).filter((s) => ALLOWED_STYLES.has(s)))]
+    ? [...new Set(meta.styles.map((s) => String(s).trim().toLowerCase()).filter((s) => allowedStyleSet.has(s)))]
     : [];
   if (meta.features?.minimalism && !styles.includes('minimalism')) {
     styles.push('minimalism');
@@ -135,6 +156,8 @@ export function normalizeAndValidateSubmission(
   if (styles.length === 0) {
     styles.push('art');
   }
+
+  const suggestedCategory = sanitizeSuggestedCategory(meta.suggestedCategory || '');
 
   const colors = Array.isArray(meta.colors)
     ? [...new Set(meta.colors.map((c) => String(c).trim().toLowerCase()).filter((c) => ALLOWED_COLORS.has(c)))]
@@ -308,6 +331,7 @@ export function normalizeAndValidateSubmission(
       name: authorName,
       handle,
       url: authorUrl,
+      ...(authorChannelTitle ? { channelTitle: authorChannelTitle } : {}),
       verified: false,
     },
     series,
@@ -320,7 +344,6 @@ export function normalizeAndValidateSubmission(
       minimalism,
       hasSplash,
       hasMobile,
-      fpsRating: animated ? '60+ FPS' : '160+ FPS',
     },
     capabilities,
     files: {
@@ -347,6 +370,7 @@ export function normalizeAndValidateSubmission(
     warnings,
     catalogEntry,
     assets,
+    suggestedCategory,
     securitySummary: {
       bomClean: true,
       jsonValid: errors.length === 0,
@@ -361,7 +385,10 @@ export function normalizeAndValidateSubmission(
 /**
  * Разбирает готовый экспортный файл `theme-pack.json` (или голый ST `theme.json`) из буфера.
  */
-export function parseThemePackBuffer(buffer, { limits = {}, submitterTelegram = null } = {}) {
+export function parseThemePackBuffer(
+  buffer,
+  { limits = {}, submitterTelegram = null, extraAllowedStyles = null } = {},
+) {
   const parsed = parseSafeJsonBuffer(buffer, {
     maxBytes: limits.maxPackBytes || 25 * 1024 * 1024,
     label: 'theme-pack.json',
@@ -435,6 +462,7 @@ export function parseThemePackBuffer(buffer, { limits = {}, submitterTelegram = 
         wallpaperDesktopBuf,
         wallpaperMobileBuf,
         submitterTelegram,
+        extraAllowedStyles,
       },
       limits,
     );
@@ -473,7 +501,10 @@ export function parseThemePackBuffer(buffer, { limits = {}, submitterTelegram = 
 /**
  * Разбирает `.zip` пакет темы (поддерживает внутри `theme-pack.json` ИЛИ `meta.json` + `theme.json` + картинки).
  */
-export function parseThemeZipBuffer(zipBuffer, { limits = {}, submitterTelegram = null } = {}) {
+export function parseThemeZipBuffer(
+  zipBuffer,
+  { limits = {}, submitterTelegram = null, extraAllowedStyles = null } = {},
+) {
   const maxPackBytes = limits.maxPackBytes || 25 * 1024 * 1024;
   if (!Buffer.isBuffer(zipBuffer) || zipBuffer.length > maxPackBytes) {
     return {
@@ -511,13 +542,19 @@ export function parseThemeZipBuffer(zipBuffer, { limits = {}, submitterTelegram 
   let stTheme = null;
   let stThemeRawBytes = 0;
 
+  let packAssets = null;
   const packEntry = byBase.get('theme-pack.json');
   if (packEntry) {
-    const parsedPack = parseThemePackBuffer(packEntry.buf, { limits, submitterTelegram });
+    const parsedPack = parseThemePackBuffer(packEntry.buf, {
+      limits,
+      submitterTelegram,
+      extraAllowedStyles,
+    });
     if (!parsedPack.ok && !parsedPack.catalogEntry) {
       return parsedPack;
     }
     meta = parsedPack.catalogEntry || {};
+    packAssets = parsedPack.assets || null;
     const rawPackJson = parseSafeJsonBuffer(packEntry.buf, { maxBytes: maxPackBytes });
     if (rawPackJson.ok) {
       meta = rawPackJson.data.meta || meta;
@@ -560,13 +597,21 @@ export function parseThemeZipBuffer(zipBuffer, { limits = {}, submitterTelegram 
   }
 
   const previewDesktopBuf =
-    findByPrefix(['preview-desktop.', 'preview_desktop.', 'desktop-preview.', 'preview.']) || null;
+    findByPrefix(['preview-desktop.', 'preview_desktop.', 'desktop-preview.', 'preview.']) ||
+    packAssets?.previewDesktop?.buffer ||
+    null;
   const previewMobileBuf =
-    findByPrefix(['preview-mobile.', 'preview_mobile.', 'mobile-preview.', 'phone.']) || null;
+    findByPrefix(['preview-mobile.', 'preview_mobile.', 'mobile-preview.', 'phone.']) ||
+    packAssets?.previewMobile?.buffer ||
+    null;
   const wallpaperDesktopBuf =
-    findByPrefix(['bg-desktop.', 'wallpaper-desktop.', 'bg.', 'wallpaper.']) || null;
+    findByPrefix(['bg-desktop.', 'wallpaper-desktop.', 'bg.', 'wallpaper.']) ||
+    packAssets?.wallpaperDesktop?.buffer ||
+    null;
   const wallpaperMobileBuf =
-    findByPrefix(['bg-mobile.', 'wallpaper-mobile.']) || null;
+    findByPrefix(['bg-mobile.', 'wallpaper-mobile.']) ||
+    packAssets?.wallpaperMobile?.buffer ||
+    null;
 
   return normalizeAndValidateSubmission(
     {
@@ -578,6 +623,7 @@ export function parseThemeZipBuffer(zipBuffer, { limits = {}, submitterTelegram 
       wallpaperDesktopBuf,
       wallpaperMobileBuf,
       submitterTelegram,
+      extraAllowedStyles,
     },
     limits,
   );

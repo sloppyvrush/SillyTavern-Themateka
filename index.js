@@ -5,8 +5,12 @@ import { escapeHtml, normalizeCatalog, sanitizeUrl, sanitizeStThemeObject } from
 import {
     CATALOG_PRESET_URLS,
     SLOPPY_HELPER_BOT_URL,
+    STYLE_LABELS,
     detectCatalogUrlPreset,
     createDefaultFilters,
+    resolveCatalogCategories,
+    deriveCreatorAuthorFields,
+    renderCreatorChannelLinkHtml,
     filterAndSortThemes,
     groupThemesIntoCards,
     buildCreatorThemePack,
@@ -78,6 +82,7 @@ const uiState = {
         authorHandle: '',
         authorUrl: '',
         styles: ['art'],
+        suggestedCategory: '',
         colors: ['dark'],
         palette: ['#181b23', '#2a3040', '#eb5e91', '#4d6f53', '#f3eee5'],
         animated: false,
@@ -444,7 +449,8 @@ function renderCardsOnlyOnSearch() {
         return;
     }
     const isWhatsNew = uiState.activeTab === 'whatsnew';
-    const filtered = filterAndSortThemes(catalogData.themes, uiState.filters, { onlyNew: isWhatsNew });
+    const { styleLabels } = resolveCatalogCategories(catalogData);
+    const filtered = filterAndSortThemes(catalogData.themes, uiState.filters, { onlyNew: isWhatsNew, styleLabels });
     const cards = groupThemesIntoCards(filtered, {
         allCatalogThemes: catalogData.themes,
         expandSeries: uiState.filters.expandSeries,
@@ -455,7 +461,7 @@ function renderCardsOnlyOnSearch() {
     const wrapper = document.createElement('div');
     wrapper.innerHTML =
         cards.length > 0
-            ? `<div class="sttg-cards-grid">${cards.map(c => renderThemeCardHtml(c, uiState)).join('')}</div>`
+            ? `<div class="sttg-cards-grid">${cards.map(c => renderThemeCardHtml(c, uiState, styleLabels)).join('')}</div>`
             : `<div class="sttg-empty-box">
                 <div class="sttg-empty-icon">🔍</div>
                 <h3>Ничего не нашлось под запрос</h3>
@@ -469,20 +475,37 @@ function renderCardsOnlyOnSearch() {
 function updateLiveSubmitPreview() {
     const backdrop = document.getElementById('sttgModalBackdrop');
     if (!backdrop) return;
+    const draft = uiState.submitDraft;
     const titleEl = backdrop.querySelector('.sttg-submit-preview-col .sttg-card-title');
     const descEl = backdrop.querySelector('.sttg-submit-preview-col .sttg-card-desc');
-    const authorEl = backdrop.querySelector('.sttg-submit-preview-col .sttg-author-chip');
-    if (titleEl) titleEl.textContent = uiState.submitDraft.title || 'Название твоей темы';
-    if (descEl) descEl.textContent = uiState.submitDraft.description || 'Здесь появится описание твоей темы в витрине.';
-    if (authorEl) {
-        const h = uiState.submitDraft.authorHandle || '@creator';
-        authorEl.textContent = h.startsWith('@') ? h : `@${h}`;
+    const authorGroupEl = backdrop.querySelector('.sttg-submit-preview-col [data-sttg-live-author-group]');
+    const tagsEl = backdrop.querySelector('.sttg-submit-preview-col [data-sttg-live-tags]');
+    if (titleEl) titleEl.textContent = draft.title || 'Название твоей темы';
+    if (descEl) descEl.textContent = draft.description || 'Здесь появится описание твоей темы в витрине.';
+    if (authorGroupEl) {
+        const derived = deriveCreatorAuthorFields(draft);
+        authorGroupEl.innerHTML = `<span class="sttg-author-chip">${escapeHtml(derived.handle)}</span>${renderCreatorChannelLinkHtml(derived.url, derived.channelTitle)}`;
+    }
+    if (tagsEl) {
+        const { styleLabels } = resolveCatalogCategories(catalogData);
+        const cleanSuggested = String(draft.suggestedCategory || '').trim().slice(0, 40);
+        tagsEl.innerHTML = [
+            ...(draft.styles || ['art']).slice(0, 2).map(s => `<span class="sttg-pill-tag">${escapeHtml(styleLabels[s] || STYLE_LABELS[s] || s)}</span>`),
+            draft.minimalism && !(draft.styles || []).slice(0, 2).includes('minimalism') ? '<span class="sttg-pill-tag">Минимализм</span>' : '',
+            cleanSuggested ? `<span class="sttg-pill-tag sttg-pill-suggested">+ ${escapeHtml(cleanSuggested)}</span>` : '',
+        ].join('');
     }
 }
 
 async function onModalClick(e) {
     const target = e.target;
     if (!(target instanceof Element)) return;
+
+    const extLink = target.closest('a[data-sttg-external-link], a.sttg-tgk-link');
+    if (extLink) {
+        e.stopPropagation();
+        return;
+    }
 
     if (target.matches('[data-sttg-act="close-detail-backdrop"]')) {
         uiState.detailThemeId = '';

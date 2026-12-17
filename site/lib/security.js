@@ -11,16 +11,25 @@ const HTML_ESCAPE_MAP = {
 const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 const RGBA_COLOR_RE = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i;
 const SLUG_RE = /^[a-z0-9][a-z0-9-_]{0,62}$/;
+const CATEGORY_ID_RE = /^[a-z0-9][a-z0-9-_]{1,39}$/;
 const DATA_IMAGE_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=\s]+$/i;
 
-export const ALLOWED_STYLES = new Set([
-    'minimalism',
-    'art',
-    'custom-layout',
-    'doomer',
-    'holiday',
-    'fantasy',
-]);
+export const DEFAULT_CATEGORIES = [
+    { id: 'minimalism', label: 'Минимализм' },
+    { id: 'art', label: 'Арт / Иллюстративные' },
+    { id: 'custom-layout', label: 'Кастом-лейаут' },
+    { id: 'doomer', label: 'Думер / Пост-панк' },
+    { id: 'fantasy', label: 'Фэнтези / Романтэнси' },
+    { id: 'gothic', label: 'Готика / Дарк' },
+    { id: 'scifi', label: 'Киберпанк / Sci-Fi' },
+    { id: 'retro', label: 'Ретро / Винтаж / Y2K' },
+    { id: 'cozy', label: 'Уютные / Пастель' },
+    { id: 'anime', label: 'Аниме / Новелла' },
+    { id: 'fandom', label: 'Игры / Фандомы' },
+    { id: 'holiday', label: 'Праздничные' },
+];
+
+export const ALLOWED_STYLES = new Set(DEFAULT_CATEGORIES.map(c => c.id));
 
 export const ALLOWED_COLORS = new Set([
     'red',
@@ -80,6 +89,119 @@ export function sanitizeSlug(value, fallback = 'custom-theme') {
         .replace(/^-+|-+$/g, '')
         .slice(0, 62);
     return SLUG_RE.test(cleaned) ? cleaned : fallback;
+}
+
+/**
+ * Проверяет строгий безопасный идентификатор категории стиля (2..40 символов: a-z, 0-9, -, _).
+ * @param {unknown} value
+ * @returns {boolean}
+ */
+export function isValidCategoryId(value) {
+    if (typeof value !== 'string') return false;
+    return CATEGORY_ID_RE.test(value.trim().toLowerCase());
+}
+
+/**
+ * Формирует аккуратную подпись для динамической категории из её slug, если label не задан явно.
+ * @param {string} categoryId
+ * @returns {string}
+ */
+export function formatCategoryFallbackLabel(categoryId) {
+    const clean = String(categoryId || '').trim().replace(/[-_]+/g, ' ');
+    if (!clean) return 'Категория';
+    return clean.charAt(0).toUpperCase() + clean.slice(1);
+}
+
+/**
+ * Нормализует ссылку на канал/профиль креатора строго в валидный https:// URL:
+ * - "@channel" -> "https://t.me/channel"
+ * - "t.me/channel" / "telegram.me/channel" -> "https://t.me/channel"
+ * - "https://..." -> проверенный внешний https:// URL
+ * Любые javascript:, http:, data:, относительные пути и невалидные строки отбрасываются в "".
+ *
+ * @param {unknown} rawInput
+ * @returns {string}
+ */
+export function normalizeCreatorUrl(rawInput) {
+    if (typeof rawInput !== 'string') return '';
+    const trimmed = rawInput.trim();
+    if (!trimmed) return '';
+    if (/[\u0000-\u001F\u007F\s<>"'`\\]/.test(trimmed)) return '';
+
+    if (trimmed.startsWith('@')) {
+        const handleMatch = trimmed.match(/^@([a-zA-Z0-9][a-zA-Z0-9_]{2,31})$/);
+        return handleMatch ? `https://t.me/${handleMatch[1]}` : '';
+    }
+
+    let candidate = trimmed;
+    if (/^(?:t\.me|telegram\.me)\/[a-zA-Z0-9_+/-]{2,64}$/i.test(trimmed)) {
+        const pathPart = trimmed.replace(/^(?:t\.me|telegram\.me)\//i, '');
+        candidate = `https://t.me/${pathPart}`;
+    }
+
+    if (!/^https:\/\//i.test(candidate)) return '';
+
+    try {
+        const parsed = new URL(candidate);
+        if (parsed.protocol !== 'https:') return '';
+        if (parsed.username || parsed.password) return '';
+        if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(parsed.hostname) || parsed.hostname.startsWith('.') || parsed.hostname.includes('..')) {
+            return '';
+        }
+        const host = parsed.hostname.toLowerCase();
+        if ((host === 't.me' || host === 'telegram.me') && (!parsed.pathname || parsed.pathname === '/')) {
+            return '';
+        }
+        return parsed.href;
+    } catch {
+        return '';
+    }
+}
+
+/**
+ * Проверяет, ведёт ли ссылка креатора на Telegram (t.me / telegram.me).
+ * @param {unknown} rawUrl
+ * @returns {boolean}
+ */
+export function isTelegramUrl(rawUrl) {
+    const safe = normalizeCreatorUrl(rawUrl);
+    if (!safe) return false;
+    try {
+        const host = new URL(safe).hostname.toLowerCase();
+        return host === 't.me' || host === 'telegram.me' || host.endsWith('.t.me');
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Извлекает короткое название/тег Telegram-канала из URL или явного поля channelTitle.
+ * @param {unknown} rawUrl
+ * @param {unknown} [explicitTitle]
+ * @returns {string}
+ */
+export function extractTelegramChannelTitle(rawUrl, explicitTitle = '') {
+    const cleanExplicit = typeof explicitTitle === 'string'
+        ? explicitTitle.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 64)
+        : '';
+    if (cleanExplicit) return cleanExplicit;
+
+    const safe = normalizeCreatorUrl(rawUrl);
+    if (!safe) return '';
+    try {
+        const parsed = new URL(safe);
+        const host = parsed.hostname.toLowerCase();
+        if (host === 't.me' || host === 'telegram.me' || host.endsWith('.t.me')) {
+            const parts = parsed.pathname.replace(/^\/+|\/+$/g, '').split('/').filter(Boolean);
+            const slug = parts[0]?.toLowerCase() === 's' ? (parts[1] || '') : (parts[0] || '');
+            if (/^[a-zA-Z0-9_]{3,32}$/.test(slug)) {
+                return slug;
+            }
+        }
+    } catch {
+        return '';
+    }
+    return '';
 }
 
 /**
@@ -512,6 +634,20 @@ export function normalizeCatalog(rawCatalog, baseDirUrl = './', urlOptions = {})
     const src = /** @type {Record<string, any>} */ (rawCatalog);
     const rawThemes = Array.isArray(src.themes) ? src.themes : [];
     const rawAuthors = Array.isArray(src.authors) ? src.authors : [];
+    const rawCategories = Array.isArray(src.categories) ? src.categories : [];
+
+    const categoriesMap = new Map();
+    for (const baseCat of DEFAULT_CATEGORIES) {
+        categoriesMap.set(baseCat.id, { id: baseCat.id, label: baseCat.label });
+    }
+    for (const c of rawCategories) {
+        if (!c || typeof c !== 'object') continue;
+        const cid = typeof c.id === 'string' ? c.id.trim().toLowerCase() : '';
+        const clabel = String(c.label || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 48);
+        if (CATEGORY_ID_RE.test(cid) && clabel) {
+            categoriesMap.set(cid, { id: cid, label: clabel });
+        }
+    }
 
     const authorsMap = new Map();
     const authors = [];
@@ -522,6 +658,8 @@ export function normalizeCatalog(rawCatalog, baseDirUrl = './', urlOptions = {})
         const name = String(a.name || id).trim().slice(0, 64);
         const rawHandle = String(a.handle || `@${id}`).trim().slice(0, 48);
         const handle = rawHandle.startsWith('@') ? rawHandle : `@${rawHandle}`;
+        const safeAuthorUrl = normalizeCreatorUrl(a.url);
+        const channelTitle = extractTelegramChannelTitle(safeAuthorUrl, a.channelTitle);
         const authorObj = {
             id,
             name,
@@ -530,7 +668,8 @@ export function normalizeCatalog(rawCatalog, baseDirUrl = './', urlOptions = {})
             isDemo: Boolean(a.isDemo),
             role: String(a.role || (a.verified ? 'Проверенный автор' : 'Автор тем')).trim().slice(0, 80),
             bio: String(a.bio || '').trim().slice(0, 280),
-            url: sanitizeUrl(a.url, { allowLocalHttp: false }),
+            url: safeAuthorUrl,
+            channelTitle,
             accentColor: sanitizeHexColor(a.accentColor, '#eb5e91'),
             avatar: a.avatar ? resolveAssetUrl(a.avatar, baseDirUrl, urlOptions) : '',
         };
@@ -553,6 +692,7 @@ export function normalizeCatalog(rawCatalog, baseDirUrl = './', urlOptions = {})
 
         const rawAuthor = t.author && typeof t.author === 'object' ? t.author : {};
         const authorId = sanitizeSlug(rawAuthor.id || rawAuthor.handle || rawAuthor.name || 'community', 'community');
+        const rawThemeAuthorUrl = normalizeCreatorUrl(rawAuthor.url);
         let knownAuthor = authorsMap.get(authorId);
         if (!knownAuthor) {
             const aName = String(rawAuthor.name || authorId).trim().slice(0, 64);
@@ -565,13 +705,23 @@ export function normalizeCatalog(rawCatalog, baseDirUrl = './', urlOptions = {})
                 isDemo: Boolean(t.isDemoCreator),
                 role: 'Автор сообщества',
                 bio: '',
-                url: sanitizeUrl(rawAuthor.url, { allowLocalHttp: false }),
+                url: rawThemeAuthorUrl,
+                channelTitle: extractTelegramChannelTitle(rawThemeAuthorUrl, rawAuthor.channelTitle),
                 accentColor: '#7c8599',
                 avatar: '',
             };
             authorsMap.set(authorId, knownAuthor);
             authors.push(knownAuthor);
+        } else if (!knownAuthor.url && rawThemeAuthorUrl) {
+            knownAuthor.url = rawThemeAuthorUrl;
+            knownAuthor.channelTitle = extractTelegramChannelTitle(rawThemeAuthorUrl, rawAuthor.channelTitle || knownAuthor.channelTitle);
         }
+
+        const themeAuthorUrl = rawThemeAuthorUrl || knownAuthor.url;
+        const themeChannelTitle = extractTelegramChannelTitle(
+            themeAuthorUrl,
+            rawAuthor.channelTitle || knownAuthor.channelTitle
+        );
 
         let series = null;
         if (t.series && typeof t.series === 'object' && t.series.id) {
@@ -584,9 +734,17 @@ export function normalizeCatalog(rawCatalog, baseDirUrl = './', urlOptions = {})
             };
         }
 
-        const styles = Array.isArray(t.styles)
-            ? t.styles.map(s => String(s).trim()).filter(s => ALLOWED_STYLES.has(s))
-            : [];
+        const styles = [];
+        if (Array.isArray(t.styles)) {
+            for (const rawStyle of t.styles) {
+                const sid = typeof rawStyle === 'string' ? rawStyle.trim().toLowerCase() : '';
+                if (!CATEGORY_ID_RE.test(sid)) continue;
+                if (!styles.includes(sid)) styles.push(sid);
+                if (!categoriesMap.has(sid)) {
+                    categoriesMap.set(sid, { id: sid, label: formatCategoryFallbackLabel(sid) });
+                }
+            }
+        }
         const colors = Array.isArray(t.colors)
             ? t.colors.map(c => String(c).trim()).filter(c => ALLOWED_COLORS.has(c))
             : [];
@@ -607,7 +765,6 @@ export function normalizeCatalog(rawCatalog, baseDirUrl = './', urlOptions = {})
             minimalism: Boolean(rawFeat.minimalism || styles.includes('minimalism')),
             hasSplash: Boolean(rawFeat.hasSplash),
             hasMobile: rawFeat.hasMobile !== false,
-            fpsRating: String(rawFeat.fpsRating || (rawFeat.animated ? '144+ FPS' : '160+ FPS')).trim().slice(0, 20),
         };
 
         const rawCap = t.capabilities && typeof t.capabilities === 'object' ? t.capabilities : {};
@@ -674,7 +831,8 @@ export function normalizeCatalog(rawCatalog, baseDirUrl = './', urlOptions = {})
                 id: knownAuthor.id,
                 name: knownAuthor.name,
                 handle: knownAuthor.handle,
-                url: knownAuthor.url,
+                url: themeAuthorUrl,
+                channelTitle: themeChannelTitle,
                 verified: knownAuthor.verified,
             },
             series,
@@ -695,6 +853,7 @@ export function normalizeCatalog(rawCatalog, baseDirUrl = './', urlOptions = {})
         title: String(src.title || 'Тематека · Themateka').trim().slice(0, 80),
         botUrl: sanitizeUrl(src.botUrl, { allowLocalHttp: false }) || 'https://t.me/SloppyHelper_bot',
         repoUrl: sanitizeUrl(src.repoUrl, { allowLocalHttp: false }) || 'https://github.com/sloppyvrush/SillyTavern-Themateka',
+        categories: Array.from(categoriesMap.values()),
         authors,
         themes,
     };

@@ -9,23 +9,42 @@ import {
   parseThemePackBuffer,
   parseThemeZipBuffer,
 } from './pack-normalizer.mjs';
-import { createPublisher, writeFileAtomic } from './publisher.mjs';
 import {
+  createPublisher,
+  mergeKnownCategories,
+  writeFileAtomic,
+} from './publisher.mjs';
+import {
+  DEFAULT_STYLE_CATEGORIES,
   auditStThemeObject,
   escapeHtml,
+  normalizeAuthorChannel,
   parseSafeJsonBuffer,
+  sanitizeSuggestedCategory,
+  slugify,
   validateImageBuffer,
 } from './security.mjs';
 import { TelegramApiClient } from './telegram-api.mjs';
 
-const STYLE_LABELS = [
-  ['minimalism', '🪶 Минимализм'],
-  ['art', '🎨 Арт / Атмосферная'],
-  ['custom-layout', '📐 Кастом-лейаут'],
-  ['doomer', '🏙 Думер / Пост-панк'],
-  ['holiday', '✨ Праздничная'],
-  ['fantasy', '🕯 Фэнтези / Готика'],
-];
+const STYLE_ICONS = {
+  minimalism: '🪶',
+  art: '🎨',
+  'custom-layout': '📐',
+  doomer: '🏙',
+  fantasy: '🐉',
+  gothic: '🕯',
+  scifi: '🚀',
+  retro: '📼',
+  cozy: '☕',
+  anime: '🌸',
+  fandom: '🎮',
+  holiday: '✨',
+};
+
+function formatStyleLabel(cat) {
+  const icon = STYLE_ICONS[cat.id];
+  return icon ? `${icon} ${cat.label}` : `🏷 ${cat.label}`;
+}
 
 const COLOR_LABELS = [
   ['red', '🔴 Красный'],
@@ -67,22 +86,31 @@ function buildMainMenuKeyboard(config) {
   };
 }
 
-function buildBugProjectKeyboard() {
-  return {
-    inline_keyboard: [
-      ...BUG_PROJECTS.map(([key, label]) => [{ text: label, callback_data: `bug:proj:${key}` }]),
-      [{ text: '✖️ Отмена', callback_data: 'bug:cancel' }],
-    ],
-  };
+function buildBugProjectKeyboard(bugDraft = null) {
+  const rows = BUG_PROJECTS.map(([key, label]) => [
+    {
+      text: bugDraft?.projectKey === key ? `✅ ${label}` : label,
+      callback_data: `bug:proj:${key}`,
+    },
+  ]);
+  if (bugDraft?.projectKey) {
+    rows.push([{ text: 'Далее ➡️', callback_data: 'bug:next_collect' }]);
+  }
+  rows.push([
+    { text: '⬅ Назад', callback_data: 'bug:back' },
+    { text: '✖️ Отмена', callback_data: 'bug:cancel' },
+  ]);
+  return { inline_keyboard: rows };
 }
 
 function buildBugCollectKeyboard(hasContent = false) {
   const rows = [];
   if (hasContent) {
     rows.push([{ text: '📨 Отправить отчёт', callback_data: 'bug:send' }]);
+    rows.push([{ text: '🧹 Очистить черновик описания', callback_data: 'bug:clear_content' }]);
   }
   rows.push([
-    { text: '🔄 Сменить проект', callback_data: 'bug:back_proj' },
+    { text: '⬅ Назад', callback_data: 'bug:back' },
     { text: '✖️ Отмена', callback_data: 'bug:cancel' },
   ]);
   return { inline_keyboard: rows };
@@ -154,17 +182,42 @@ function formatBytes(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(2)} МБ`;
 }
 
-function buildStyleKeyboard(selectedStyles = []) {
+function buildStyleKeyboard(
+  selectedStyles = [],
+  availableCategories = DEFAULT_STYLE_CATEGORIES,
+  suggestedCategory = '',
+) {
   const set = new Set(selectedStyles);
+  const categories = mergeKnownCategories(availableCategories);
   const rows = [];
-  for (let i = 0; i < STYLE_LABELS.length; i += 2) {
-    const pair = STYLE_LABELS.slice(i, i + 2).map(([key, label]) => ({
-      text: `${set.has(key) ? '✅' : '⬜'} ${label}`,
-      callback_data: `wiz:style:${key}`,
+  for (let i = 0; i < categories.length; i += 2) {
+    const pair = categories.slice(i, i + 2).map((cat) => ({
+      text: `${set.has(cat.id) ? '✅' : '⬜'} ${formatStyleLabel(cat)}`,
+      callback_data: `wiz:style:${cat.id}`,
     }));
     rows.push(pair);
   }
+  rows.push([
+    {
+      text: suggestedCategory
+        ? `➕ Предложить свою категорию («${suggestedCategory.slice(0, 18)}»)`
+        : '➕ Предложить свою категорию',
+      callback_data: 'wiz:suggest_cat',
+    },
+  ]);
+  if (suggestedCategory) {
+    rows.push([
+      {
+        text: '🗑 Убрать предложенную категорию',
+        callback_data: 'wiz:clear_suggest_cat',
+      },
+    ]);
+  }
   rows.push([{ text: 'Далее: выбрать цвета ➡️', callback_data: 'wiz:styles_done' }]);
+  rows.push([
+    { text: '⬅ Назад', callback_data: 'wiz:back' },
+    { text: '✖️ Отмена', callback_data: 'wiz:cancel' },
+  ]);
   return { inline_keyboard: rows };
 }
 
@@ -179,6 +232,10 @@ function buildColorKeyboard(selectedColors = []) {
     rows.push(pair);
   }
   rows.push([{ text: 'Далее: теги витрины ➡️', callback_data: 'wiz:colors_done' }]);
+  rows.push([
+    { text: '⬅ Назад', callback_data: 'wiz:back' },
+    { text: '✖️ Отмена', callback_data: 'wiz:cancel' },
+  ]);
   return { inline_keyboard: rows };
 }
 
@@ -200,11 +257,26 @@ function buildFeatureFlagsKeyboard(draft) {
         },
       ],
       [{ text: 'Далее: загрузить превью ➡️', callback_data: 'wiz:flags_done' }],
+      [
+        { text: '⬅ Назад', callback_data: 'wiz:back' },
+        { text: '✖️ Отмена', callback_data: 'wiz:cancel' },
+      ],
     ],
   };
 }
 
-function buildModerationKeyboard(subId) {
+function buildModerationKeyboard(subId, suggestedCategory = '') {
+  const cleanSuggested = sanitizeSuggestedCategory(suggestedCategory);
+  if (cleanSuggested) {
+    return {
+      inline_keyboard: [
+        [{ text: '✅ Одобрить + добавить категорию', callback_data: `mod:approve_cat:${subId}` }],
+        [{ text: '✅ Одобрить (без новой категории)', callback_data: `mod:approve_nocat:${subId}` }],
+        [{ text: '💬 На доработку (написать комментарий)', callback_data: `mod:revise:${subId}` }],
+        [{ text: '❌ Отклонить', callback_data: `mod:reject:${subId}` }],
+      ],
+    };
+  }
   return {
     inline_keyboard: [
       [{ text: '✅ Одобрить и опубликовать', callback_data: `mod:approve:${subId}` }],
@@ -214,10 +286,14 @@ function buildModerationKeyboard(subId) {
   };
 }
 
-function formatModerationCardHtml(record) {
-  const { subId, catalogEntry, securitySummary, warnings = [], submitter } = record;
+function formatModerationCardHtml(record, availableCategories = DEFAULT_STYLE_CATEGORIES) {
+  const { subId, catalogEntry, securitySummary, warnings = [], submitter, suggestedCategory = '' } = record;
+  const knownCats = mergeKnownCategories(availableCategories);
   const styleNames = (catalogEntry.styles || [])
-    .map((k) => STYLE_LABELS.find(([id]) => id === k)?.[1] || k)
+    .map((k) => {
+      const found = knownCats.find((c) => c.id === k);
+      return found ? formatStyleLabel(found) : k;
+    })
     .join(', ');
   const colorNames = (catalogEntry.colors || [])
     .map((k) => COLOR_LABELS.find(([id]) => id === k)?.[1] || k)
@@ -244,6 +320,13 @@ function formatModerationCardHtml(record) {
     `👤 <b>Автор:</b> ${escapeHtml(catalogEntry.author.name)} (${escapeHtml(catalogEntry.author.handle)}) [TG ID: <code>${escapeHtml(submitter.id)}</code>]`,
   ];
 
+  if (catalogEntry.author?.url) {
+    const chSuffix = catalogEntry.author.channelTitle
+      ? ` (@${escapeHtml(catalogEntry.author.channelTitle.replace(/^@/, ''))})`
+      : '';
+    lines.push(`📢 <b>ТГК / Канал:</b> ${escapeHtml(catalogEntry.author.url)}${chSuffix}`);
+  }
+
   if (catalogEntry.description) {
     lines.push(`📝 <b>Описание:</b> ${escapeHtml(catalogEntry.description)}`);
   }
@@ -253,8 +336,13 @@ function formatModerationCardHtml(record) {
     );
   }
 
+  lines.push(`🏷 <b>Стили:</b> ${escapeHtml(styleNames)}`);
+  if (suggestedCategory) {
+    lines.push(
+      `<b>💡 Креатор предложил добавить новую категорию: «${escapeHtml(suggestedCategory)}»</b>`,
+    );
+  }
   lines.push(
-    `🏷 <b>Стили:</b> ${escapeHtml(styleNames)}`,
     `🎨 <b>Цвета:</b> ${escapeHtml(colorNames)}`,
     `🎯 <b>Палитра:</b> <code>${escapeHtml((catalogEntry.palette || []).join(' '))}</code>`,
     `✨ <b>Фичи:</b> ${escapeHtml(featureTags)}`,
@@ -311,24 +399,499 @@ export function createModerationBot(
     return getAllAdminIds().includes(String(userId));
   }
 
-  function createEmptyDraft(fromUser, seedMeta = null) {
+  async function getAvailableCategories() {
+    if (typeof pub.getKnownCategories === 'function') {
+      return pub.getKnownCategories();
+    }
+    return mergeKnownCategories([]);
+  }
+
+  function parseAuthorInput(rawInput, fromUser) {
+    const trimmed = String(rawInput || '').trim().slice(0, 90);
+    if (!trimmed) return null;
+
+    if (trimmed.includes('|')) {
+      const [namePart, handlePart] = trimmed.split('|').map((s) => s.trim());
+      const cleanHandleRaw = (handlePart || namePart).replace(/^@+/, '').slice(0, 50);
+      const handle = /^[A-Za-z0-9_.-]{2,50}$/.test(cleanHandleRaw)
+        ? `@${cleanHandleRaw}`
+        : `@${slugify(cleanHandleRaw, 'creator').replace(/-/g, '_')}`;
+      const name = (namePart || cleanHandleRaw).replace(/^@+/, '').slice(0, 60) || handle.slice(1);
+      return { authorName: name, authorHandle: handle };
+    }
+
+    if (trimmed.startsWith('@')) {
+      const cleanHandle = trimmed.slice(0, 50);
+      return {
+        authorHandle: cleanHandle,
+        authorName: cleanHandle.replace(/^@+/, '').slice(0, 60) || 'Creator',
+      };
+    }
+
+    if (/^[A-Za-z0-9_.-]{2,40}$/.test(trimmed)) {
+      return {
+        authorName: trimmed,
+        authorHandle: `@${trimmed}`,
+      };
+    }
+
+    const fallbackHandle = fromUser?.username
+      ? `@${fromUser.username}`
+      : `@${slugify(trimmed, 'creator').replace(/-/g, '_')}`;
+    return {
+      authorName: trimmed.slice(0, 60),
+      authorHandle: fallbackHandle.slice(0, 50),
+    };
+  }
+
+  function formatDraftAuthorDisplay(draft) {
+    const name = String(draft.authorName || '').trim();
+    const handle = String(draft.authorHandle || '').trim();
+    if (name && handle && name.toLowerCase() !== handle.replace(/^@/, '').toLowerCase()) {
+      return `${name} (${handle})`;
+    }
+    return handle || name || '';
+  }
+
+  function createEmptyDraft(fromUser, seedMeta = null, seedSuggestedCategory = '') {
+    const hasSeedAuthor = Boolean(seedMeta?.author?.handle || seedMeta?.author?.name);
+    const seedUrl = seedMeta?.author?.url || '';
     return {
       step: 'choose_mode',
+      entryMode: 'steps',
       title: seedMeta?.title || '',
       description: seedMeta?.description || '',
       authorHandle:
         seedMeta?.author?.handle || (fromUser?.username ? `@${fromUser.username}` : ''),
       authorName: seedMeta?.author?.name || fromUser?.first_name || '',
+      authorEntered: hasSeedAuthor,
+      authorUrl: seedUrl,
+      authorChannelTitle: seedMeta?.author?.channelTitle || '',
+      channelSkipped: false,
       styles: Array.isArray(seedMeta?.styles) ? [...seedMeta.styles] : ['art'],
+      suggestedCategory: sanitizeSuggestedCategory(
+        seedSuggestedCategory || seedMeta?.suggestedCategory || '',
+      ),
       colors: Array.isArray(seedMeta?.colors) ? [...seedMeta.colors] : ['dark'],
       animated: Boolean(seedMeta?.features?.animated),
       stTheme: null,
       stThemeRawBytes: 0,
       previewDesktopBuf: null,
       previewMobileBuf: null,
+      previewMobileSkipped: false,
       wallpaperDesktopBuf: null,
+      wallpaperDesktopSkipped: false,
       wallpaperMobileBuf: null,
     };
+  }
+
+  function getPreviousWizardStep(step) {
+    switch (step) {
+      case 'await_title':
+        return 'choose_mode';
+      case 'await_author':
+        return 'await_title';
+      case 'await_author_channel':
+        return 'await_author';
+      case 'await_styles':
+        return 'await_author_channel';
+      case 'await_custom_category':
+        return 'await_styles';
+      case 'await_colors':
+        return 'await_styles';
+      case 'await_flags':
+        return 'await_colors';
+      case 'await_preview_desktop':
+      case 'await_preview_desktop_after_pack':
+        return 'await_flags';
+      case 'await_preview_mobile':
+        return 'await_preview_desktop';
+      case 'await_preview_mobile_after_pack':
+        return 'await_preview_desktop_after_pack';
+      case 'await_theme_json':
+        return 'await_preview_mobile';
+      case 'await_wallpaper_desktop':
+        return 'await_theme_json';
+      case 'await_wallpaper_mobile':
+        return 'await_wallpaper_desktop';
+      default:
+        return null;
+    }
+  }
+
+  function getNextWizardStep(draft) {
+    switch (draft.step) {
+      case 'choose_mode':
+        return 'await_title';
+      case 'await_title':
+        return draft.title ? 'await_author' : null;
+      case 'await_author':
+        return draft.authorName || draft.authorHandle ? 'await_author_channel' : null;
+      case 'await_author_channel':
+        return 'await_styles';
+      case 'await_styles':
+        return 'await_colors';
+      case 'await_colors':
+        return 'await_flags';
+      case 'await_flags':
+        return draft.entryMode === 'pack_missing_preview'
+          ? 'await_preview_desktop_after_pack'
+          : 'await_preview_desktop';
+      case 'await_preview_desktop':
+        return draft.previewDesktopBuf ? 'await_preview_mobile' : null;
+      case 'await_preview_desktop_after_pack':
+        return draft.previewDesktopBuf ? 'await_preview_mobile_after_pack' : null;
+      case 'await_preview_mobile':
+        return 'await_theme_json';
+      case 'await_preview_mobile_after_pack':
+        return 'FINALIZE';
+      case 'await_theme_json':
+        return draft.stTheme ? 'await_wallpaper_desktop' : null;
+      case 'await_wallpaper_desktop':
+        return 'await_wallpaper_mobile';
+      case 'await_wallpaper_mobile':
+        return 'FINALIZE';
+      default:
+        return null;
+    }
+  }
+
+  async function sendOrEditStepMessage(chatId, text, replyMarkup, editMessageId = null) {
+    if (editMessageId) {
+      try {
+        await tg.editMessageText({
+          chatId,
+          messageId: editMessageId,
+          text,
+          replyMarkup,
+        });
+        return;
+      } catch {
+        // Если редактирование невозможно (например, после медиа-сообщения), отправляем новое
+      }
+    }
+    await tg.sendMessage({
+      chatId,
+      text,
+      replyMarkup,
+    });
+  }
+
+  async function renderBugStep(chatId, bDraft, { editMessageId = null, prefixNotice = '' } = {}) {
+    const prefix = prefixNotice ? `${prefixNotice}\n\n` : '';
+    if (bDraft.step === 'choose_project') {
+      const savedHint = bDraft.projectLabel
+        ? `\n\n📌 <i>Сейчас указано:</i> <b>${escapeHtml(bDraft.projectLabel)}</b> — выбери другой проект или нажми «Далее ➡️»`
+        : '';
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}🐞 <b>Баг-репорт / обратная связь для Sloppy</b>\n\nШаг 1: выбери расширение или проект, с которым возникла проблема:${savedHint}`,
+        buildBugProjectKeyboard(bDraft),
+        editMessageId,
+      );
+      return;
+    }
+
+    const hasContent = bDraft.texts.length > 0 || bDraft.attachments.length > 0;
+    let savedHint = '';
+    if (hasContent) {
+      const joined = bDraft.texts.join(' ').replace(/\s+/g, ' ').trim();
+      const snippet = joined
+        ? `«${escapeHtml(joined.slice(0, 90))}${joined.length > 90 ? '…' : ''}»`
+        : 'без текста';
+      savedHint = `\n\n📌 <i>Сейчас указано:</i> ${snippet} (вложений: ${bDraft.attachments.length}/5) — отправь новое дополнение или нажми «📨 Отправить отчёт»`;
+    }
+
+    const promptHtml =
+      `${prefix}🐞 <b>Проект: ${escapeHtml(bDraft.projectLabel)}</b>\n\n` +
+      'Шаг 2: опиши проблему (что пошло не так, шаги воспроизведения) и при необходимости прикрепи <b>скриншот</b> или <b>файл лога</b> (<code>.txt</code> / <code>.json</code> / фото).\n\n' +
+      `Когда всё готово, нажми <b>«📨 Отправить отчёт»</b>.${savedHint}`;
+
+    await sendOrEditStepMessage(
+      chatId,
+      promptHtml,
+      buildBugCollectKeyboard(hasContent),
+      editMessageId,
+    );
+  }
+
+  async function renderWizardStep(
+    chatId,
+    fromUser,
+    draft,
+    { editMessageId = null, prefixNotice = '' } = {},
+  ) {
+    const prefix = prefixNotice ? `${prefixNotice}\n\n` : '';
+    const navBackCancelRow = [
+      { text: '⬅ Назад', callback_data: 'wiz:back' },
+      { text: '✖️ Отмена', callback_data: 'wiz:cancel' },
+    ];
+
+    if (draft.step === 'choose_mode') {
+      const savedHint = draft.title
+        ? `\n\n📌 <i>Сейчас указано в черновике:</i> <b>${escapeHtml(draft.title)}</b> — нажми «✍️ Заполнить по шагам», чтобы продолжить`
+        : '';
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}🎨 <b>Предложить тему в «Тематека · Themateka» (SillyTavern)</b>\n\n` +
+          'Выбери удобный способ:\n' +
+          '1️⃣ <b>Одним файлом</b> — просто отправь сюда готовый <code>theme-pack.json</code> (из вкладки «Предложить тему» в расширении) или <code>.zip</code> архив.\n' +
+          `2️⃣ <b>По шагам</b> — нажми кнопку ниже, и я спрошу название, твой ник и ссылку на ТГК, категории, цвета, превьюшки и JSON темы.${savedHint}`,
+        {
+          inline_keyboard: [
+            [{ text: '✍️ Заполнить по шагам', callback_data: 'wiz:start_steps' }],
+            navBackCancelRow,
+          ],
+        },
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_title') {
+      const savedVal = draft.title
+        ? `${escapeHtml(draft.title)}${draft.description ? ` | ${escapeHtml(draft.description)}` : ''}`
+        : '';
+      const savedHint = savedVal
+        ? `\n\n📌 <i>Сейчас указано:</i> <b>${savedVal}</b> — отправь новое или нажми Далее`
+        : '';
+      const rows = [];
+      if (draft.title) {
+        rows.push([{ text: 'Далее ➡️', callback_data: 'wiz:next' }]);
+      }
+      rows.push(navBackCancelRow);
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 1: напиши <b>название твоей темы</b>.\n` +
+          '<i>Подсказка: через вертикальную черту можно сразу добавить короткое описание, например:</i>\n' +
+          `<code>Туманный рассвет | Мягкая тёмная тема без лишнего шума</code>${savedHint}`,
+        { inline_keyboard: rows },
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_author') {
+      const savedAuthor = draft.authorEntered ? formatDraftAuthorDisplay(draft) : '';
+      const savedHint = savedAuthor
+        ? `\n\n📌 <i>Сейчас указано:</i> <b>${escapeHtml(savedAuthor)}</b> — отправь новое или нажми Далее`
+        : '';
+      const rows = [];
+      if (fromUser?.username) {
+        rows.push([
+          {
+            text: `👤 Использовать @${fromUser.username}`,
+            callback_data: 'wiz:use_tg_handle',
+          },
+        ]);
+      }
+      if (savedAuthor) {
+        rows.push([{ text: 'Далее ➡️', callback_data: 'wiz:next' }]);
+      }
+      rows.push(navBackCancelRow);
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 2: укажи <b>отображаемое имя или ник автора</b> (<code>@ник</code> или название креатора) для карточки в витрине:${savedHint}`,
+        { inline_keyboard: rows },
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_author_channel') {
+      let savedHint = '';
+      if (draft.authorUrl) {
+        savedHint = `\n\n📌 <i>Сейчас указано:</i> <code>${escapeHtml(draft.authorUrl)}</code> — отправь новое или нажми Далее / Пропустить`;
+      } else if (draft.channelSkipped) {
+        savedHint = '\n\n📌 <i>Сейчас указано:</i> <i>без канала</i> — отправь новое или нажми Пропустить';
+      }
+      const rows = [];
+      if (draft.authorUrl) {
+        rows.push([{ text: 'Далее ➡️', callback_data: 'wiz:next' }]);
+      }
+      rows.push([{ text: '⏭ Пропустить (нет канала)', callback_data: 'wiz:skip_channel' }]);
+      rows.push(navBackCancelRow);
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 3: <b>ТГ-канал / группа автора (ТГК)</b>\n\n` +
+          `Отправь ссылку на твой Telegram-канал / группу (например <code>https://t.me/...</code> или <code>@канал</code>), чтобы в Тематеке на карточке твоей темы появилась кнопка перехода в твой ТГК!${savedHint}`,
+        { inline_keyboard: rows },
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_styles') {
+      const availableCats = await getAvailableCategories();
+      const selectedNames = (draft.styles || [])
+        .map((id) => availableCats.find((c) => c.id === id)?.label || id)
+        .join(', ');
+      const customHint = draft.suggestedCategory
+        ? `\n💡 <i>Предложена своя категория:</i> <b>«${escapeHtml(draft.suggestedCategory)}»</b>`
+        : '';
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 4: отметь подходящие <b>категории стиля</b> (можно несколько) или нажми «➕ Предложить свою категорию»:\n\n` +
+          `📌 <i>Сейчас указано:</i> <b>${escapeHtml(selectedNames || 'не выбрано')}</b>${customHint}`,
+        buildStyleKeyboard(draft.styles, availableCats, draft.suggestedCategory),
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_custom_category') {
+      const savedHint = draft.suggestedCategory
+        ? `\n\n📌 <i>Сейчас указано:</i> <b>«${escapeHtml(draft.suggestedCategory)}»</b> — отправь новое название или вернись назад`
+        : '';
+      const rows = [];
+      if (draft.suggestedCategory) {
+        rows.push([
+          {
+            text: '🗑 Убрать предложенную категорию',
+            callback_data: 'wiz:clear_suggest_cat',
+          },
+        ]);
+      }
+      rows.push(navBackCancelRow);
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}💡 <b>Предложить свою категорию</b>\n\n` +
+          `Напиши название новой категории для Тематеки (до 40 символов, например: <code>Нуар / Детектив</code>). Модератор увидит твоё предложение и сможет добавить категорию в витрину в 1 клик!${savedHint}`,
+        { inline_keyboard: rows },
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_colors') {
+      const colorNames = (draft.colors || [])
+        .map((id) => COLOR_LABELS.find(([k]) => k === id)?.[1] || id)
+        .join(', ');
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 5: выбери <b>основные цвета темы</b> (для фильтра по свотчам в витрине):\n\n` +
+          `📌 <i>Сейчас указано:</i> <b>${escapeHtml(colorNames || 'не выбрано')}</b>`,
+        buildColorKeyboard(draft.colors),
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_flags') {
+      const flagsSummary = [
+        draft.animated ? 'С CSS-анимациями' : 'Без анимаций',
+        ...(draft.styles?.includes('minimalism') ? ['Минимализм'] : []),
+      ].join(', ');
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 6: отметь простые теги темы (есть ли в CSS анимации и относится ли тема к минимализму):\n\n` +
+          `📌 <i>Сейчас указано:</i> <b>${escapeHtml(flagsSummary)}</b>`,
+        buildFeatureFlagsKeyboard(draft),
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_preview_desktop' || draft.step === 'await_preview_desktop_after_pack') {
+      const savedHint = draft.previewDesktopBuf
+        ? `\n\n📌 <i>Сейчас указано:</i> <b>загружено (${escapeHtml(formatBytes(draft.previewDesktopBuf.length))})</b> — отправь новое или нажми Далее`
+        : '';
+      const rows = [];
+      if (draft.previewDesktopBuf) {
+        rows.push([{ text: 'Далее ➡️', callback_data: 'wiz:next' }]);
+      }
+      rows.push(navBackCancelRow);
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 7: пришли <b>превью темы на ПК</b> (горизонтальный скриншот <code>16:9</code>, как фото или файл PNG/JPG/WebP):${savedHint}`,
+        { inline_keyboard: rows },
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_preview_mobile' || draft.step === 'await_preview_mobile_after_pack') {
+      let savedHint = '';
+      if (draft.previewMobileBuf) {
+        savedHint = `\n\n📌 <i>Сейчас указано:</i> <b>загружено (${escapeHtml(formatBytes(draft.previewMobileBuf.length))})</b> — отправь новое или нажми Далее / Пропустить`;
+      } else if (draft.previewMobileSkipped) {
+        savedHint = '\n\n📌 <i>Сейчас указано:</i> <i>пропущено (только ПК)</i> — отправь новое или нажми Пропустить';
+      }
+      const rows = [];
+      if (draft.previewMobileBuf) {
+        rows.push([{ text: 'Далее ➡️', callback_data: 'wiz:next' }]);
+      }
+      rows.push([{ text: '⏭ Пропустить мобильное превью', callback_data: 'wiz:skip_mobile_preview' }]);
+      rows.push(navBackCancelRow);
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 8: пришли <b>превью с телефона</b> (<code>9:16</code>) или нажми «Пропустить», если тема только для ПК:${savedHint}`,
+        { inline_keyboard: rows },
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_theme_json') {
+      const savedHint = draft.stTheme
+        ? `\n\n📌 <i>Сейчас указано:</i> <b>«${escapeHtml(draft.stTheme.name)}»</b> (${escapeHtml(formatBytes(draft.stThemeRawBytes))}) — отправь новое или нажми Далее`
+        : '';
+      const rows = [];
+      if (draft.stTheme) {
+        rows.push([{ text: 'Далее ➡️', callback_data: 'wiz:next' }]);
+      }
+      rows.push(navBackCancelRow);
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 9: отправь <b>JSON-файл темы SillyTavern</b> (<code>.json</code> документом):${savedHint}`,
+        { inline_keyboard: rows },
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_wallpaper_desktop') {
+      let savedHint = '';
+      if (draft.wallpaperDesktopBuf) {
+        savedHint = `\n\n📌 <i>Сейчас указано:</i> <b>обои ПК загружены (${escapeHtml(formatBytes(draft.wallpaperDesktopBuf.length))})</b> — отправь новое или нажми Далее / Отправить`;
+      } else if (draft.wallpaperDesktopSkipped) {
+        savedHint = '\n\n📌 <i>Сейчас указано:</i> <i>без обоев ПК</i> — отправь новое или нажми Пропустить';
+      }
+      const rows = [];
+      if (draft.wallpaperDesktopBuf) {
+        rows.push([{ text: 'Далее: мобильные обои ➡️', callback_data: 'wiz:next' }]);
+        rows.push([{ text: '🗑 Убрать обои ПК', callback_data: 'wiz:clear_wp_desktop' }]);
+        rows.push([{ text: '🚀 Отправить тему на модерацию', callback_data: 'wiz:finish_now' }]);
+      } else {
+        rows.push([{ text: '🚀 Без обоев — отправить на модерацию', callback_data: 'wiz:finish_now' }]);
+        rows.push([{ text: '⏭ Пропустить обои ПК (к мобильным обоям)', callback_data: 'wiz:skip_wp_desktop' }]);
+      }
+      rows.push(navBackCancelRow);
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 10 (опционально): пришли картинку <b>обоев для ПК</b> (<code>16:9</code>) или сразу нажми кнопку отправки на модерацию:${savedHint}`,
+        { inline_keyboard: rows },
+        editMessageId,
+      );
+      return;
+    }
+
+    if (draft.step === 'await_wallpaper_mobile') {
+      const savedHint = draft.wallpaperMobileBuf
+        ? `\n\n📌 <i>Сейчас указано:</i> <b>мобильные обои загружены (${escapeHtml(formatBytes(draft.wallpaperMobileBuf.length))})</b> — отправь новое или нажми кнопку отправки`
+        : '';
+      await sendOrEditStepMessage(
+        chatId,
+        `${prefix}Шаг 11 (опционально): пришли картинку <b>мобильных обоев</b> (<code>9:16</code>) или сразу отправляй заявку:${savedHint}`,
+        {
+          inline_keyboard: [
+            [{ text: '🚀 Отправить тему на модерацию', callback_data: 'wiz:finish_now' }],
+            navBackCancelRow,
+          ],
+        },
+        editMessageId,
+      );
+    }
   }
 
   async function saveSubmissionToDisk(subId, normalized, submitter) {
@@ -361,6 +924,7 @@ export function createModerationBot(
         firstName: submitter.firstName || '',
       },
       catalogEntry: normalized.catalogEntry,
+      suggestedCategory: normalized.suggestedCategory || '',
       securitySummary: normalized.securitySummary,
       warnings: normalized.warnings || [],
       assetRefs,
@@ -599,23 +1163,18 @@ export function createModerationBot(
       return;
     }
 
-    drafts.delete(userId);
-    bugDrafts.set(userId, {
+    const bDraft = {
       step: 'choose_project',
       projectKey: '',
       projectLabel: '',
       texts: [],
       attachments: [],
       followupBugId: '',
-    });
+    };
+    drafts.delete(userId);
+    bugDrafts.set(userId, bDraft);
 
-    await tg.sendMessage({
-      chatId,
-      text:
-        '🐞 <b>Баг-репорт / обратная связь для Sloppy</b>\n\n' +
-        'Шаг 1: выбери расширение или проект, с которым возникла проблема:',
-      replyMarkup: buildBugProjectKeyboard(),
-    });
+    await renderBugStep(chatId, bDraft);
   }
 
   async function handleBugDraftMessage(msg, bugDraft) {
@@ -632,7 +1191,14 @@ export function createModerationBot(
       }
       const extraText = String(msg.text || msg.caption || '').trim().slice(0, 2500);
       if (!extraText) {
-        await tg.sendMessage({ chatId, text: 'Напиши текстовое сообщение для дополнения тикета.' });
+        bugDrafts.set(userId, bugDraft);
+        await tg.sendMessage({
+          chatId,
+          text: 'Напиши текстовое сообщение для дополнения тикета:',
+          replyMarkup: {
+            inline_keyboard: [[{ text: '⬅ Назад', callback_data: 'bug:back' }]],
+          },
+        });
         return true;
       }
       const adminId = getPrimaryAdminId();
@@ -656,10 +1222,8 @@ export function createModerationBot(
     }
 
     if (bugDraft.step === 'choose_project') {
-      await tg.sendMessage({
-        chatId,
-        text: 'Сначала выбери проект кнопкой ниже 👇',
-        replyMarkup: buildBugProjectKeyboard(),
+      await renderBugStep(chatId, bugDraft, {
+        prefixNotice: 'Сначала выбери проект кнопкой ниже 👇',
       });
       return true;
     }
@@ -876,11 +1440,12 @@ export function createModerationBot(
         });
     }
 
-    // 3. Отправляем главную карточку модерации с кнопками «Одобрить» / «На доработку» / «Отклонить»
+    // 3. Отправляем главную карточку модерации с кнопками одобрения / доработки / отклонения
+    const availableCats = await getAvailableCategories();
     await tg.sendMessage({
       chatId: adminId,
-      text: formatModerationCardHtml(record),
-      replyMarkup: buildModerationKeyboard(record.subId),
+      text: formatModerationCardHtml(record, availableCats),
+      replyMarkup: buildModerationKeyboard(record.subId, record.suggestedCategory),
     });
   }
 
@@ -895,8 +1460,13 @@ export function createModerationBot(
     }
 
     if (!normalized.assets.previewDesktop?.buffer) {
-      // Если в theme-pack.json не было вшито превью ПК — переводим в дозагрузку превью!
-      const draft = createEmptyDraft(fromUser, normalized.catalogEntry);
+      // Если в theme-pack.json не было вшито превью ПК — переводим в дозагрузку превью (с возможностью нажать «⬅ Назад»)!
+      const draft = createEmptyDraft(
+        fromUser,
+        normalized.catalogEntry,
+        normalized.suggestedCategory || '',
+      );
+      draft.entryMode = 'pack_missing_preview';
       draft.stTheme = JSON.parse(normalized.assets.themeJson.buffer.toString('utf8'));
       draft.stThemeRawBytes = normalized.assets.themeJson.buffer.length;
       draft.wallpaperDesktopBuf = normalized.assets.wallpaperDesktop?.buffer || null;
@@ -904,11 +1474,10 @@ export function createModerationBot(
       draft.step = 'await_preview_desktop_after_pack';
       drafts.set(String(fromUser.id), draft);
 
-      await tg.sendMessage({
-        chatId,
-        text:
-          `✅ JSON темы <b>«${escapeHtml(normalized.catalogEntry.title)}»</b> успешно проверен!\n\n` +
-          'В пакете не хватает скриншота превью для ПК (<code>16:9</code>). Пришли сейчас картинку превью ПК (как фото или файл PNG/JPG/WebP):',
+      await renderWizardStep(chatId, fromUser, draft, {
+        prefixNotice:
+          `✅ JSON темы <b>«${escapeHtml(normalized.catalogEntry.title)}»</b> успешно проверен!\n` +
+          'В пакете не хватает скриншота превью для ПК (<code>16:9</code>).',
       });
       return false;
     }
@@ -955,6 +1524,7 @@ export function createModerationBot(
   }
 
   async function finalizeWizardDraft(chatId, fromUser, draft) {
+    const availableCats = await getAvailableCategories();
     const normalized = normalizeAndValidateSubmission(
       {
         meta: {
@@ -963,8 +1533,11 @@ export function createModerationBot(
           author: {
             name: draft.authorName || draft.authorHandle.replace(/^@/, ''),
             handle: draft.authorHandle,
+            url: draft.authorUrl || '',
+            ...(draft.authorChannelTitle ? { channelTitle: draft.authorChannelTitle } : {}),
           },
           styles: draft.styles,
+          suggestedCategory: draft.suggestedCategory || '',
           colors: draft.colors,
           features: {
             animated: Boolean(draft.animated),
@@ -984,6 +1557,7 @@ export function createModerationBot(
           firstName: fromUser.first_name,
         },
         allowOwnerCapabilities: false,
+        extraAllowedStyles: availableCats.map((c) => c.id),
       },
       config.limits,
     );
@@ -1123,11 +1697,12 @@ export function createModerationBot(
         .catch(() => {});
 
       if (pendingPrompt.cardMessageId) {
+        const availableCats = await getAvailableCategories();
         await tg
           .editMessageText({
             chatId: pendingPrompt.cardChatId,
             messageId: pendingPrompt.cardMessageId,
-            text: `${formatModerationCardHtml(record)}\n\n💬 <b>СТАТУС: Отправлено на доработку</b>\n<i>Комментарий: ${escapeHtml(text)}</i>`,
+            text: `${formatModerationCardHtml(record, availableCats)}\n\n💬 <b>СТАТУС: Отправлено на доработку</b>\n<i>Комментарий: ${escapeHtml(text)}</i>`,
           })
           .catch(() => {});
       }
@@ -1155,11 +1730,12 @@ export function createModerationBot(
         .catch(() => {});
 
       if (pendingPrompt.cardMessageId) {
+        const availableCats = await getAvailableCategories();
         await tg
           .editMessageText({
             chatId: pendingPrompt.cardChatId,
             messageId: pendingPrompt.cardMessageId,
-            text: `${formatModerationCardHtml(record)}\n\n❌ <b>СТАТУС: Отклонено</b>\n<i>Причина: ${escapeHtml(text)}</i>`,
+            text: `${formatModerationCardHtml(record, availableCats)}\n\n❌ <b>СТАТУС: Отклонено</b>\n<i>Причина: ${escapeHtml(text)}</i>`,
           })
           .catch(() => {});
       }
@@ -1188,20 +1764,7 @@ export function createModerationBot(
     const draft = createEmptyDraft(fromUser);
     drafts.set(String(fromUser.id), draft);
 
-    await tg.sendMessage({
-      chatId,
-      text:
-        '🎨 <b>Предложить тему в «Тематека · Themateka» (SillyTavern)</b>\n\n' +
-        'Выбери удобный способ:\n' +
-        '1️⃣ <b>Одним файлом</b> — просто отправь сюда готовый <code>theme-pack.json</code> (из вкладки «Предложить тему» в расширении) или <code>.zip</code> архив.\n' +
-        '2️⃣ <b>По шагам</b> — нажми кнопку ниже, и я спрошу название, твой <code>@тег</code>, цвета, превьюшки и JSON темы.',
-      replyMarkup: {
-        inline_keyboard: [
-          [{ text: '✍️ Заполнить по шагам', callback_data: 'wiz:start_steps' }],
-          [{ text: '✖️ Отмена', callback_data: 'wiz:cancel' }],
-        ],
-      },
-    });
+    await renderWizardStep(chatId, fromUser, draft);
   }
 
   async function handleDocumentUploadInAnyMode(msg, draft) {
@@ -1209,6 +1772,8 @@ export function createModerationBot(
     const fileName = String(doc.file_name || '').toLowerCase();
     const chatId = msg.chat.id;
     const fromUser = msg.from;
+    const availableCats = await getAvailableCategories();
+    const extraAllowedStyles = availableCats.map((c) => c.id);
 
     if (fileName.endsWith('.zip')) {
       const { buffer } = await tg.downloadFile(doc.file_id, config.limits.maxPackBytes);
@@ -1219,6 +1784,7 @@ export function createModerationBot(
           username: fromUser.username,
           firstName: fromUser.first_name,
         },
+        extraAllowedStyles,
       });
       await finalizeSubmissionFromNormalized(chatId, fromUser, parsed);
       return true;
@@ -1234,20 +1800,18 @@ export function createModerationBot(
           label: doc.file_name || 'theme.json',
         });
         if (!jsonCheck.ok) {
-          await tg.sendMessage({
-            chatId,
-            text: `⛔ <b>Файл отклонён:</b>\n${jsonCheck.errors.map((e) => `• ${escapeHtml(e)}`).join('\n')}\n\nПришли исправленный <code>.json</code>:`,
+          await renderWizardStep(chatId, fromUser, draft, {
+            prefixNotice: `⛔ <b>Файл отклонён:</b>\n${jsonCheck.errors.map((e) => `• ${escapeHtml(e)}`).join('\n')}`,
           });
           return true;
         }
         const stObj = jsonCheck.data.stTheme || jsonCheck.data;
         const audit = auditStThemeObject(stObj);
         if (!audit.ok) {
-          await tg.sendMessage({
-            chatId,
-            text:
+          await renderWizardStep(chatId, fromUser, draft, {
+            prefixNotice:
               `⛔ <b>Тема не прошла проверку безопасности CSS/JSON:</b>\n` +
-              `${audit.errors.map((e) => `• ${escapeHtml(e)}`).join('\n')}\n\n` +
+              `${audit.errors.map((e) => `• ${escapeHtml(e)}`).join('\n')}\n` +
               'Исправь указанные строки и отправь обновлённый <code>.json</code> (все предыдущие шаги сохранены!):',
           });
           return true;
@@ -1256,16 +1820,8 @@ export function createModerationBot(
         draft.stTheme = stObj;
         draft.stThemeRawBytes = buffer.length;
         draft.step = 'await_wallpaper_desktop';
-        await tg.sendMessage({
-          chatId,
-          text:
-            `✅ JSON темы <b>«${escapeHtml(stObj.name)}»</b> чист (UTF-8 без BOM, 0 внешних URL/@import/JS)!\n\n` +
-            '<b>Последний шаг (опционально):</b> пришли картинку обоев для ПК (<code>16:9</code>) или сразу нажми кнопку отправки на модерацию:',
-          replyMarkup: {
-            inline_keyboard: [
-              [{ text: '🚀 Без обоев — отправить на модерацию', callback_data: 'wiz:finish_now' }],
-            ],
-          },
+        await renderWizardStep(chatId, fromUser, draft, {
+          prefixNotice: `✅ JSON темы <b>«${escapeHtml(stObj.name)}»</b> чист (UTF-8 без BOM, 0 внешних URL/@import/JS)!`,
         });
         return true;
       }
@@ -1278,6 +1834,7 @@ export function createModerationBot(
           username: fromUser.username,
           firstName: fromUser.first_name,
         },
+        extraAllowedStyles,
       });
 
       if (parsedPack.isBareStTheme) {
@@ -1290,31 +1847,15 @@ export function createModerationBot(
         }
         // Подхватываем голый theme.json и плавно переводим в мастер за превьюшками и тегами!
         const newDraft = createEmptyDraft(fromUser);
+        newDraft.entryMode = 'bare_json';
         newDraft.stTheme = parsedPack.stTheme;
         newDraft.stThemeRawBytes = buffer.length;
         newDraft.title = parsedPack.stTheme.name;
         newDraft.step = 'await_author';
         drafts.set(String(fromUser.id), newDraft);
 
-        const kb = fromUser.username
-          ? {
-              inline_keyboard: [
-                [
-                  {
-                    text: `👤 Использовать @${fromUser.username}`,
-                    callback_data: 'wiz:use_tg_handle',
-                  },
-                ],
-              ],
-            }
-          : undefined;
-
-        await tg.sendMessage({
-          chatId,
-          text:
-            `✅ Принят и проверен JSON темы <b>«${escapeHtml(parsedPack.stTheme.name)}»</b>!\n\n` +
-            'Давай добавим карточку для витрины. Напиши свой <b>@тег или ник автора</b> (как подписать тебя на карточке):',
-          replyMarkup: kb,
+        await renderWizardStep(chatId, fromUser, newDraft, {
+          prefixNotice: `✅ Принят и проверен JSON темы <b>«${escapeHtml(parsedPack.stTheme.name)}»</b>!`,
         });
         return true;
       }
@@ -1503,52 +2044,92 @@ export function createModerationBot(
     // --- Пошаговый диалог креатора ---
     if (draft.step === 'await_title') {
       if (!text) {
-        await tg.sendMessage({ chatId, text: 'Напиши текстовое название темы:' });
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: 'Напиши текстовое название темы:',
+        });
         return;
       }
       const [rawTitle, ...descParts] = text.split('|');
-      draft.title = rawTitle.trim().slice(0, 100);
+      const nextTitle = rawTitle.trim().slice(0, 100);
+      if (!nextTitle) {
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: 'Название не может быть пустым. Попробуй ещё раз:',
+        });
+        return;
+      }
+      draft.title = nextTitle;
       if (descParts.length > 0) {
         draft.description = descParts.join('|').trim().slice(0, 400);
       }
-      if (!draft.title) {
-        await tg.sendMessage({ chatId, text: 'Название не может быть пустым. Попробуй ещё раз:' });
-        return;
-      }
       draft.step = 'await_author';
-      const kb = msg.from.username
-        ? {
-            inline_keyboard: [
-              [
-                {
-                  text: `👤 Использовать @${msg.from.username}`,
-                  callback_data: 'wiz:use_tg_handle',
-                },
-              ],
-            ],
-          }
-        : undefined;
-      await tg.sendMessage({
-        chatId,
-        text: `Отлично, <b>«${escapeHtml(draft.title)}»</b>!\n\nШаг 2: укажи свой <b>@тег или ник автора</b> для карточки в витрине:`,
-        replyMarkup: kb,
+      await renderWizardStep(chatId, msg.from, draft, {
+        prefixNotice: `Отлично, <b>«${escapeHtml(draft.title)}»</b>!`,
       });
       return;
     }
 
     if (draft.step === 'await_author') {
-      if (!text) {
-        await tg.sendMessage({ chatId, text: 'Отправь свой @тег или ник текстом:' });
+      const parsedAuthor = parseAuthorInput(text, msg.from);
+      if (!parsedAuthor) {
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: 'Отправь своё отображаемое имя или @ник текстом:',
+        });
         return;
       }
-      const clean = text.slice(0, 50).trim();
-      draft.authorHandle = clean.startsWith('@') ? clean : `@${clean}`;
-      draft.authorName = clean.replace(/^@/, '');
+      draft.authorName = parsedAuthor.authorName;
+      draft.authorHandle = parsedAuthor.authorHandle;
+      draft.authorEntered = true;
+      draft.step = 'await_author_channel';
+      await renderWizardStep(chatId, msg.from, draft, {
+        prefixNotice: `👤 Автор: <b>${escapeHtml(formatDraftAuthorDisplay(draft))}</b>`,
+      });
+      return;
+    }
+
+    if (draft.step === 'await_author_channel') {
+      if (!text) {
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice:
+            'Отправь текстовую ссылку (например <code>https://t.me/...</code> или <code>@канал</code>) либо нажми «⏭ Пропустить (нет канала)»:',
+        });
+        return;
+      }
+      const norm = normalizeAuthorChannel(text);
+      if (!norm.ok || !norm.url) {
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: `⛔ ${escapeHtml(norm.error || 'Некорректная ссылка на канал. Укажи @канал или https://t.me/канал')}`,
+        });
+        return;
+      }
+      draft.authorUrl = norm.url;
+      draft.authorChannelTitle = norm.channelTitle;
+      draft.channelSkipped = false;
       draft.step = 'await_styles';
-      await tg.sendMessage({
-        chatId,
-        text: 'Шаг 3: отметь подходящие <b>категории стиля</b> (можно несколько) и нажми «Далее»:',
-        replyMarkup: buildStyleKeyboard(draft.styles),
+      await renderWizardStep(chatId, msg.from, draft, {
+        prefixNotice: `✅ Ссылка на ТГК сохранена: <code>${escapeHtml(norm.url)}</code>`,
+      });
+      return;
+    }
+
+    if (draft.step === 'await_custom_category') {
+      const cleanCat = sanitizeSuggestedCategory(text);
+      if (!cleanCat || cleanCat.length < 2) {
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: '⛔ Название категории должно содержать хотя бы 2 символа (до 40 символов):',
+        });
+        return;
+      }
+      draft.suggestedCategory = cleanCat;
+      draft.step = 'await_styles';
+      await renderWizardStep(chatId, msg.from, draft, {
+        prefixNotice: `💡 Предложена новая категория: <b>«${escapeHtml(cleanCat)}»</b>`,
+      });
+      return;
+    }
+
+    if (draft.step === 'await_styles' || draft.step === 'await_colors' || draft.step === 'await_flags') {
+      await renderWizardStep(chatId, msg.from, draft, {
+        prefixNotice: 'Выбери нужные пункты кнопками ниже или нажми «⬅ Назад» 👇',
       });
       return;
     }
@@ -1556,9 +2137,8 @@ export function createModerationBot(
     if (draft.step === 'await_preview_desktop' || draft.step === 'await_preview_desktop_after_pack') {
       const buf = await extractImageFromMessage(msg, config.limits.maxPreviewBytes);
       if (!buf) {
-        await tg.sendMessage({
-          chatId,
-          text: 'Пришли скриншот превью для ПК (<code>16:9</code>) как фото или файл PNG/JPG/WebP:',
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: 'Пришли скриншот превью для ПК (<code>16:9</code>) как фото или файл PNG/JPG/WebP:',
         });
         return;
       }
@@ -1572,7 +2152,9 @@ export function createModerationBot(
       );
       const imgErr = imgCheck.errors.find((e) => e.startsWith('Превью ПК:'));
       if (imgErr) {
-        await tg.sendMessage({ chatId, text: `⛔ ${escapeHtml(imgErr)}` });
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: `⛔ ${escapeHtml(imgErr)}`,
+        });
         return;
       }
 
@@ -1580,14 +2162,8 @@ export function createModerationBot(
       const afterPack = draft.step === 'await_preview_desktop_after_pack';
       draft.step = afterPack ? 'await_preview_mobile_after_pack' : 'await_preview_mobile';
 
-      await tg.sendMessage({
-        chatId,
-        text: '✅ Превью ПК принято!\n\nТеперь пришли <b>превью с телефона</b> (<code>9:16</code>) или нажми «Пропустить», если тема только для ПК:',
-        replyMarkup: {
-          inline_keyboard: [
-            [{ text: '⏭ Пропустить мобильное превью', callback_data: 'wiz:skip_mobile_preview' }],
-          ],
-        },
+      await renderWizardStep(chatId, msg.from, draft, {
+        prefixNotice: '✅ Превью ПК принято!',
       });
       return;
     }
@@ -1595,9 +2171,8 @@ export function createModerationBot(
     if (draft.step === 'await_preview_mobile' || draft.step === 'await_preview_mobile_after_pack') {
       const buf = await extractImageFromMessage(msg, config.limits.maxPreviewBytes);
       if (!buf) {
-        await tg.sendMessage({
-          chatId,
-          text: 'Пришли мобильное превью как картинку или нажми кнопку «Пропустить мобильное превью» выше:',
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: 'Пришли мобильное превью как картинку или нажми кнопку «⏭ Пропустить мобильное превью»:',
         });
         return;
       }
@@ -1611,28 +2186,36 @@ export function createModerationBot(
       );
       const imgErr = imgCheck.errors.find((e) => e.startsWith('Превью телефона:'));
       if (imgErr) {
-        await tg.sendMessage({ chatId, text: `⛔ ${escapeHtml(imgErr)}` });
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: `⛔ ${escapeHtml(imgErr)}`,
+        });
         return;
       }
 
       draft.previewMobileBuf = buf;
-      if (draft.step === 'await_preview_mobile_after_pack' || draft.stTheme) {
+      draft.previewMobileSkipped = false;
+      if (draft.step === 'await_preview_mobile_after_pack') {
         await finalizeWizardDraft(chatId, msg.from, draft);
+        return;
+      }
+      if (draft.entryMode === 'bare_json' && draft.stTheme) {
+        draft.step = 'await_wallpaper_desktop';
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: '✅ Мобильное превью принято!',
+        });
         return;
       }
 
       draft.step = 'await_theme_json';
-      await tg.sendMessage({
-        chatId,
-        text: '✅ Мобильное превью принято!\n\nТеперь отправь <b>JSON-файл темы SillyTavern</b> (<code>.json</code> документом):',
+      await renderWizardStep(chatId, msg.from, draft, {
+        prefixNotice: '✅ Мобильное превью принято!',
       });
       return;
     }
 
     if (draft.step === 'await_theme_json') {
-      await tg.sendMessage({
-        chatId,
-        text: 'Прикрепи файл темы с расширением <code>.json</code> как документ Telegram:',
+      await renderWizardStep(chatId, msg.from, draft, {
+        prefixNotice: 'Прикрепи файл темы с расширением <code>.json</code> как документ Telegram:',
       });
       return;
     }
@@ -1640,9 +2223,9 @@ export function createModerationBot(
     if (draft.step === 'await_wallpaper_desktop') {
       const buf = await extractImageFromMessage(msg, config.limits.maxWallpaperBytes);
       if (!buf) {
-        await tg.sendMessage({
-          chatId,
-          text: 'Пришли картинку обоев ПК (PNG/JPG/WebP) или нажми «Без обоев — отправить на модерацию»:',
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice:
+            'Пришли картинку обоев ПК (PNG/JPG/WebP) или нажми «🚀 Без обоев — отправить на модерацию»:',
         });
         return;
       }
@@ -1656,19 +2239,16 @@ export function createModerationBot(
       );
       const imgErr = imgCheck.errors.find((e) => e.startsWith('Обои ПК:'));
       if (imgErr) {
-        await tg.sendMessage({ chatId, text: `⛔ ${escapeHtml(imgErr)}` });
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: `⛔ ${escapeHtml(imgErr)}`,
+        });
         return;
       }
       draft.wallpaperDesktopBuf = buf;
+      draft.wallpaperDesktopSkipped = false;
       draft.step = 'await_wallpaper_mobile';
-      await tg.sendMessage({
-        chatId,
-        text: '✅ Обои ПК прикреплены! Хочешь добавить мобильные обои (<code>9:16</code>)? Пришли их или сразу отправляй заявку:',
-        replyMarkup: {
-          inline_keyboard: [
-            [{ text: '🚀 Отправить тему на модерацию', callback_data: 'wiz:finish_now' }],
-          ],
-        },
+      await renderWizardStep(chatId, msg.from, draft, {
+        prefixNotice: '✅ Обои ПК прикреплены!',
       });
       return;
     }
@@ -1676,9 +2256,8 @@ export function createModerationBot(
     if (draft.step === 'await_wallpaper_mobile') {
       const buf = await extractImageFromMessage(msg, config.limits.maxWallpaperBytes);
       if (!buf) {
-        await tg.sendMessage({
-          chatId,
-          text: 'Пришли картинку мобильных обоев или нажми кнопку «Отправить тему на модерацию»:',
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: 'Пришли картинку мобильных обоев или нажми кнопку «🚀 Отправить тему на модерацию»:',
         });
         return;
       }
@@ -1692,7 +2271,9 @@ export function createModerationBot(
       );
       const imgErr = imgCheck.errors.find((e) => e.startsWith('Обои телефона:'));
       if (imgErr) {
-        await tg.sendMessage({ chatId, text: `⛔ ${escapeHtml(imgErr)}` });
+        await renderWizardStep(chatId, msg.from, draft, {
+          prefixNotice: `⛔ ${escapeHtml(imgErr)}`,
+        });
         return;
       }
       draft.wallpaperMobileBuf = buf;
@@ -1745,6 +2326,9 @@ export function createModerationBot(
         await tg.sendMessage({
           chatId,
           text: `💬 Напиши одним сообщением свой ответ или уточнение к тикету <code>#${escapeHtml(bugId)}</code> (/cancel для отмены):`,
+          replyMarkup: {
+            inline_keyboard: [[{ text: '⬅ Назад', callback_data: 'bug:back' }]],
+          },
         });
         return;
       }
@@ -1772,17 +2356,43 @@ export function createModerationBot(
         return;
       }
 
-      if (data === 'bug:back_proj') {
-        bDraft.step = 'choose_project';
+      if (data === 'bug:back' || data === 'bug:back_proj') {
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        if (chatId && messageId) {
-          await tg.editMessageText({
-            chatId,
-            messageId,
-            text: '🐞 <b>Баг-репорт / обратная связь</b>\n\nВыбери проект, с которым возникла проблема:',
-            replyMarkup: buildBugProjectKeyboard(),
-          });
+        if (bDraft.step === 'collect_details') {
+          bDraft.step = 'choose_project';
+          await renderBugStep(chatId, bDraft, { editMessageId: messageId });
+          return;
         }
+        bugDrafts.delete(userId);
+        await sendOrEditStepMessage(
+          chatId,
+          'Выбери нужное действие:\n• 🎨 Предложить тему в Тематеку — /submit\n• 🐞 Баг-репорт — /bug',
+          buildMainMenuKeyboard(config),
+          messageId,
+        );
+        return;
+      }
+
+      if (data === 'bug:next_collect') {
+        if (!bDraft.projectKey) {
+          await tg.answerCallbackQuery({
+            callbackQueryId: cb.id,
+            text: 'Сначала выбери проект!',
+            showAlert: true,
+          });
+          return;
+        }
+        bDraft.step = 'collect_details';
+        await tg.answerCallbackQuery({ callbackQueryId: cb.id });
+        await renderBugStep(chatId, bDraft, { editMessageId: messageId });
+        return;
+      }
+
+      if (data === 'bug:clear_content') {
+        bDraft.texts = [];
+        bDraft.attachments = [];
+        await tg.answerCallbackQuery({ callbackQueryId: cb.id, text: 'Черновик описания очищен' });
+        await renderBugStep(chatId, bDraft, { editMessageId: messageId });
         return;
       }
 
@@ -1796,28 +2406,9 @@ export function createModerationBot(
         bDraft.projectKey = found[0];
         bDraft.projectLabel = found[1];
         bDraft.step = 'collect_details';
-        const hasContent = bDraft.texts.length > 0 || bDraft.attachments.length > 0;
 
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        const promptHtml =
-          `🐞 <b>Проект: ${escapeHtml(found[1])}</b>\n\n` +
-          'Шаг 2: опиши проблему (что пошло не так, шаги воспроизведения) и при необходимости прикрепи <b>скриншот</b> или <b>файл лога</b> (<code>.txt</code> / <code>.json</code> / фото).\n\n' +
-          'Когда всё готово, нажми <b>«📨 Отправить отчёт»</b>.';
-
-        if (chatId && messageId) {
-          await tg.editMessageText({
-            chatId,
-            messageId,
-            text: promptHtml,
-            replyMarkup: buildBugCollectKeyboard(hasContent),
-          });
-        } else if (chatId) {
-          await tg.sendMessage({
-            chatId,
-            text: promptHtml,
-            replyMarkup: buildBugCollectKeyboard(hasContent),
-          });
-        }
+        await renderBugStep(chatId, bDraft, { editMessageId: messageId });
         return;
       }
 
@@ -1967,29 +2558,86 @@ export function createModerationBot(
         return;
       }
 
+      if (data === 'wiz:back') {
+        const prevStep = getPreviousWizardStep(draft.step);
+        await tg.answerCallbackQuery({ callbackQueryId: cb.id });
+        if (!prevStep) {
+          drafts.delete(userId);
+          await sendOrEditStepMessage(
+            chatId,
+            'Выбери нужное действие:\n• 🎨 Предложить тему в Тематеку — /submit\n• 🐞 Баг-репорт — /bug',
+            buildMainMenuKeyboard(config),
+            messageId,
+          );
+          return;
+        }
+        draft.step = prevStep;
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
+        return;
+      }
+
+      if (data === 'wiz:next') {
+        const nextStep = getNextWizardStep(draft);
+        if (!nextStep) {
+          await tg.answerCallbackQuery({
+            callbackQueryId: cb.id,
+            text: 'Сначала заполни текущий шаг!',
+            showAlert: true,
+          });
+          return;
+        }
+        await tg.answerCallbackQuery({ callbackQueryId: cb.id });
+        if (nextStep === 'FINALIZE') {
+          await finalizeWizardDraft(chatId, fromUser, draft);
+          return;
+        }
+        draft.step = nextStep;
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
+        return;
+      }
+
       if (data === 'wiz:start_steps') {
         draft.step = 'await_title';
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        await tg.sendMessage({
-          chatId,
-          text:
-            'Шаг 1: напиши <b>название твоей темы</b>.\n' +
-            '<i>Подсказка: через вертикальную черту можно сразу добавить короткое описание, например:</i>\n' +
-            '<code>Туманный рассвет | Мягкая тёмная тема без лишнего шума</code>',
-        });
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
         return;
       }
 
       if (data === 'wiz:use_tg_handle') {
         draft.authorHandle = fromUser.username ? `@${fromUser.username}` : `@user_${userId}`;
         draft.authorName = fromUser.first_name || draft.authorHandle.replace(/^@/, '');
-        draft.step = 'await_styles';
+        draft.authorEntered = true;
+        draft.step = 'await_author_channel';
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        await tg.sendMessage({
-          chatId,
-          text: `Автор: <b>${escapeHtml(draft.authorHandle)}</b>.\n\nШаг 3: отметь <b>категории стиля</b> и нажми «Далее»:`,
-          replyMarkup: buildStyleKeyboard(draft.styles),
+        await renderWizardStep(chatId, fromUser, draft, {
+          editMessageId: messageId,
+          prefixNotice: `👤 Автор: <b>${escapeHtml(formatDraftAuthorDisplay(draft))}</b>`,
         });
+        return;
+      }
+
+      if (data === 'wiz:skip_channel') {
+        draft.authorUrl = '';
+        draft.authorChannelTitle = '';
+        draft.channelSkipped = true;
+        draft.step = 'await_styles';
+        await tg.answerCallbackQuery({ callbackQueryId: cb.id, text: 'Канал пропущен' });
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
+        return;
+      }
+
+      if (data === 'wiz:suggest_cat') {
+        draft.step = 'await_custom_category';
+        await tg.answerCallbackQuery({ callbackQueryId: cb.id });
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
+        return;
+      }
+
+      if (data === 'wiz:clear_suggest_cat') {
+        draft.suggestedCategory = '';
+        draft.step = 'await_styles';
+        await tg.answerCallbackQuery({ callbackQueryId: cb.id, text: 'Предложенная категория убрана' });
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
         return;
       }
 
@@ -2001,14 +2649,7 @@ export function createModerationBot(
           draft.styles.push(key);
         }
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        if (chatId && messageId) {
-          await tg.editMessageText({
-            chatId,
-            messageId,
-            text: 'Шаг 3: отметь подходящие <b>категории стиля</b> (можно несколько) и нажми «Далее»:',
-            replyMarkup: buildStyleKeyboard(draft.styles),
-          });
-        }
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
         return;
       }
 
@@ -2016,12 +2657,7 @@ export function createModerationBot(
         if (draft.styles.length === 0) draft.styles = ['art'];
         draft.step = 'await_colors';
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        await tg.editMessageText({
-          chatId,
-          messageId,
-          text: 'Шаг 4: выбери <b>основные цвета темы</b> (для фильтра по свотчам в витрине):',
-          replyMarkup: buildColorKeyboard(draft.colors),
-        });
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
         return;
       }
 
@@ -2033,14 +2669,7 @@ export function createModerationBot(
           draft.colors.push(key);
         }
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        if (chatId && messageId) {
-          await tg.editMessageText({
-            chatId,
-            messageId,
-            text: 'Шаг 4: выбери <b>основные цвета темы</b> (для фильтра по свотчам в витрине):',
-            replyMarkup: buildColorKeyboard(draft.colors),
-          });
-        }
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
         return;
       }
 
@@ -2048,24 +2677,14 @@ export function createModerationBot(
         if (draft.colors.length === 0) draft.colors = ['dark'];
         draft.step = 'await_flags';
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        await tg.editMessageText({
-          chatId,
-          messageId,
-          text: 'Шаг 5: отметь простые теги темы (есть ли в CSS анимации и относится ли тема к минимализму):',
-          replyMarkup: buildFeatureFlagsKeyboard(draft),
-        });
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
         return;
       }
 
       if (data === 'wiz:toggle_anim') {
         draft.animated = !draft.animated;
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        await tg.editMessageText({
-          chatId,
-          messageId,
-          text: 'Шаг 5: отметь простые теги темы (есть ли в CSS анимации и относится ли тема к минимализму):',
-          replyMarkup: buildFeatureFlagsKeyboard(draft),
-        });
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
         return;
       }
 
@@ -2077,40 +2696,76 @@ export function createModerationBot(
           draft.styles.push('minimalism');
         }
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        await tg.editMessageText({
-          chatId,
-          messageId,
-          text: 'Шаг 5: отметь простые теги темы (есть ли в CSS анимации и относится ли тема к минимализму):',
-          replyMarkup: buildFeatureFlagsKeyboard(draft),
-        });
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
         return;
       }
 
       if (data === 'wiz:flags_done') {
-        draft.step = 'await_preview_desktop';
+        draft.step =
+          draft.entryMode === 'pack_missing_preview'
+            ? 'await_preview_desktop_after_pack'
+            : 'await_preview_desktop';
         await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-        await tg.sendMessage({
-          chatId,
-          text: 'Шаг 6: пришли <b>превью темы на ПК</b> (горизонтальный скриншот <code>16:9</code>, как фото или файл PNG/JPG/WebP):',
-        });
+        await renderWizardStep(chatId, fromUser, draft);
         return;
       }
 
       if (data === 'wiz:skip_mobile_preview') {
+        draft.previewMobileBuf = null;
+        draft.previewMobileSkipped = true;
         await tg.answerCallbackQuery({ callbackQueryId: cb.id, text: 'Мобильное превью пропущено' });
-        if (draft.step === 'await_preview_mobile_after_pack' || draft.stTheme) {
+        if (draft.step === 'await_preview_mobile_after_pack') {
           await finalizeWizardDraft(chatId, fromUser, draft);
           return;
         }
+        if (draft.entryMode === 'bare_json' && draft.stTheme) {
+          draft.step = 'await_wallpaper_desktop';
+          await renderWizardStep(chatId, fromUser, draft);
+          return;
+        }
         draft.step = 'await_theme_json';
-        await tg.sendMessage({
-          chatId,
-          text: 'Шаг 7: отправь <b>JSON-файл темы SillyTavern</b> (<code>.json</code> документом):',
-        });
+        await renderWizardStep(chatId, fromUser, draft);
+        return;
+      }
+
+      if (data === 'wiz:skip_wp_desktop') {
+        draft.wallpaperDesktopBuf = null;
+        draft.wallpaperDesktopSkipped = true;
+        draft.step = 'await_wallpaper_mobile';
+        await tg.answerCallbackQuery({ callbackQueryId: cb.id });
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
+        return;
+      }
+
+      if (data === 'wiz:clear_wp_desktop') {
+        draft.wallpaperDesktopBuf = null;
+        draft.wallpaperDesktopSkipped = true;
+        await tg.answerCallbackQuery({ callbackQueryId: cb.id, text: 'Обои ПК убраны' });
+        await renderWizardStep(chatId, fromUser, draft, { editMessageId: messageId });
         return;
       }
 
       if (data === 'wiz:finish_now') {
+        if (!draft.previewDesktopBuf) {
+          draft.step = 'await_preview_desktop';
+          await tg.answerCallbackQuery({
+            callbackQueryId: cb.id,
+            text: 'Нужен скриншот превью ПК',
+            showAlert: true,
+          });
+          await renderWizardStep(chatId, fromUser, draft);
+          return;
+        }
+        if (!draft.stTheme) {
+          draft.step = 'await_theme_json';
+          await tg.answerCallbackQuery({
+            callbackQueryId: cb.id,
+            text: 'Нужен JSON-файл темы',
+            showAlert: true,
+          });
+          await renderWizardStep(chatId, fromUser, draft);
+          return;
+        }
         await tg.answerCallbackQuery({ callbackQueryId: cb.id, text: 'Отправляю на проверку...' });
         await finalizeWizardDraft(chatId, fromUser, draft);
         return;
@@ -2129,7 +2784,20 @@ export function createModerationBot(
         });
         return;
       }
-      const draft = createEmptyDraft(fromUser, loaded.record.catalogEntry);
+      const draft = createEmptyDraft(
+        fromUser,
+        loaded.record.catalogEntry,
+        loaded.record.suggestedCategory || '',
+      );
+      draft.entryMode = 'revision';
+      if (loaded.assets.themeJson?.buffer) {
+        try {
+          draft.stTheme = JSON.parse(loaded.assets.themeJson.buffer.toString('utf8'));
+          draft.stThemeRawBytes = loaded.assets.themeJson.buffer.length;
+        } catch {
+          draft.stTheme = null;
+        }
+      }
       draft.previewDesktopBuf = loaded.assets.previewDesktop?.buffer || null;
       draft.previewMobileBuf = loaded.assets.previewMobile?.buffer || null;
       draft.wallpaperDesktopBuf = loaded.assets.wallpaperDesktop?.buffer || null;
@@ -2138,11 +2806,9 @@ export function createModerationBot(
       drafts.set(userId, draft);
 
       await tg.answerCallbackQuery({ callbackQueryId: cb.id });
-      await tg.sendMessage({
-        chatId,
-        text:
-          `🔄 Обновление темы <b>«${escapeHtml(draft.title)}»</b> (все теги и превью сохранены!).\n\n` +
-          'Отправь исправленный <code>theme.json</code> (или полный обновлённый <code>theme-pack.json</code> / <code>.zip</code>):',
+      await renderWizardStep(chatId, fromUser, draft, {
+        prefixNotice:
+          `🔄 Обновление темы <b>«${escapeHtml(draft.title)}»</b> (все ответы, категории и превью сохранены — можно прислать новый <code>.json</code> или нажать «⬅ Назад», чтобы поправить любой шаг!).`,
       });
       return;
     }
@@ -2171,7 +2837,7 @@ export function createModerationBot(
 
       const { record, assets } = loaded;
 
-      if (action === 'approve') {
+      if (action === 'approve' || action === 'approve_cat' || action === 'approve_nocat') {
         if (record.status === 'approved' || record.status === 'publishing') {
           await tg.answerCallbackQuery({
             callbackQueryId: cb.id,
@@ -2181,45 +2847,66 @@ export function createModerationBot(
           return;
         }
 
+        const shouldAddCategory = action === 'approve_cat' && Boolean(record.suggestedCategory);
         await updateSubmissionRecord(subId, { status: 'publishing' });
         await tg.answerCallbackQuery({
           callbackQueryId: cb.id,
-          text: 'Публикую тему в витрину...',
+          text: shouldAddCategory
+            ? 'Публикую тему и добавляю новую категорию...'
+            : 'Публикую тему в витрину...',
         });
 
         try {
           const pubResult = await pub.publishApprovedTheme({
             catalogEntry: record.catalogEntry,
             assets,
+            approvedCategoryLabel: shouldAddCategory ? record.suggestedCategory : '',
           });
 
-          await updateSubmissionRecord(subId, {
-            status: 'approved',
-            publishedResult: pubResult,
-          });
+          const updatedRecord =
+            (await updateSubmissionRecord(subId, {
+              status: 'approved',
+              catalogEntry: pubResult.publishedEntry || record.catalogEntry,
+              categoryApproved: shouldAddCategory,
+              publishedResult: pubResult,
+            })) || record;
 
           const ghLine = pubResult.githubCommit
             ? `\n🐙 <b>GitHub зеркало:</b> коммит <code>${escapeHtml(pubResult.githubCommit.commitSha.slice(0, 7))}</code>`
             : '';
 
+          let catStatusLine = '';
+          if (pubResult.addedCategory) {
+            catStatusLine = `\n🏷 <b>Добавлена категория:</b> «${escapeHtml(pubResult.addedCategory.label)}» (<code>${escapeHtml(pubResult.addedCategory.id)}</code>)`;
+          } else if (record.suggestedCategory && !shouldAddCategory) {
+            catStatusLine = `\n🏷 <i>Опубликовано без добавления категории «${escapeHtml(record.suggestedCategory)}»</i>`;
+          }
+
           if (chatId && messageId) {
+            const availableCats = await getAvailableCategories();
             await tg.editMessageText({
               chatId,
               messageId,
               text:
-                `${formatModerationCardHtml(record)}\n\n` +
+                `${formatModerationCardHtml(updatedRecord, availableCats)}\n\n` +
                 `✅ <b>ОПУБЛИКОВАНО В ВИТРИНЕ!</b>\n` +
                 `📦 Версия каталога: <code>${escapeHtml(pubResult.catalogVersion)}</code>` +
+                `${catStatusLine}` +
                 `${ghLine}\n` +
                 `🌐 Ссылка: ${escapeHtml(pubResult.themeUrl)}`,
             });
           }
 
+          const creatorCatNotice = pubResult.addedCategory
+            ? `\n🏷 Твоя предложенная категория <b>«${escapeHtml(pubResult.addedCategory.label)}»</b> тоже одобрена и добавлена в фильтры Тематеки!\n`
+            : '';
+
           await tg
             .sendMessage({
               chatId: record.submitter.chatId,
               text:
-                `🎉 <b>Твоя тема «${escapeHtml(record.catalogEntry.title)}» опубликована в витрине «Тематека · Themateka»!</b>\n\n` +
+                `🎉 <b>Твоя тема «${escapeHtml(record.catalogEntry.title)}» опубликована в витрине «Тематека · Themateka»!</b>\n` +
+                `${creatorCatNotice}\n` +
                 `Теперь она доступна и на веб-сайте, и прямо внутри расширения SillyTavern у всех пользователей:\n` +
                 `${escapeHtml(pubResult.themeUrl)}`,
             })
@@ -2294,11 +2981,12 @@ export function createModerationBot(
           .catch(() => {});
 
         if (chatId && messageId) {
+          const availableCats = await getAvailableCategories();
           await tg
             .editMessageText({
               chatId,
               messageId,
-              text: `${formatModerationCardHtml(record)}\n\n❌ <b>СТАТУС: Отклонено</b>`,
+              text: `${formatModerationCardHtml(record, availableCats)}\n\n❌ <b>СТАТУС: Отклонено</b>`,
             })
             .catch(() => {});
         }

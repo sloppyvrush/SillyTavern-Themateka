@@ -12,9 +12,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+    DEFAULT_CATEGORIES,
     escapeHtml,
     sanitizeHexColor,
     sanitizeUrl,
+    normalizeCreatorUrl,
+    isTelegramUrl,
+    extractTelegramChannelTitle,
     sanitizeThemeCss,
     sanitizeStThemeObject,
     checkCssBracesBalance,
@@ -22,7 +26,11 @@ import {
 } from '../src/security.js';
 import {
     CATALOG_PRESET_URLS,
+    SORT_OPTIONS,
+    STYLE_FILTERS,
     detectCatalogUrlPreset,
+    resolveCatalogCategories,
+    renderCreatorChannelLinkHtml,
     createDefaultFilters,
     filterAndSortThemes,
     groupThemesIntoCards,
@@ -179,6 +187,10 @@ test('7. Защита от XSS, javascript: схем и CSS-инъекций в�
         title: '<img src=x onerror=PWN_TITLE>',
         botUrl: 'javascript:PWN_BOT()',
         repoUrl: 'vbscript:PWN_REPO()',
+        categories: [
+            { id: '"><script>PWN_CAT_ID</script>', label: '<img src=x onerror=PWN_CAT_BAD>' },
+            { id: 'noir-custom', label: '<svg onload=PWN_CAT_LBL>' },
+        ],
         authors: [
             {
                 id: 'attacker"><script>PWN_ID()</script>',
@@ -186,6 +198,7 @@ test('7. Защита от XSS, javascript: схем и CSS-инъекций в�
                 handle: '@"><svg onload=PWN_HANDLE>',
                 bio: '\' onmouseover=PWN_BIO x=\'',
                 url: 'javascript:alert(1)',
+                channelTitle: '"><img src=x onerror=PWN_CHTITLE>',
                 accentColor: 'red; background-image:url(https://evil.com/leak)',
             },
         ],
@@ -209,7 +222,7 @@ test('7. Защита от XSS, javascript: схем и CSS-инъекций в�
                 colors: ['red', 'onclick=PWN_COL'],
                 palette: ['#ff0000', '"><script>PWN_PAL</script>'],
                 tags: ['<img src=x onerror=PWN_TAG>'],
-                features: { animated: false, fpsRating: '160" onfocus="PWN_FPS' },
+                features: { animated: false },
                 files: {
                     themeJson: 'javascript:PWN_JSON()',
                     previewDesktop: 'javascript:PWN_PREV()',
@@ -244,7 +257,9 @@ test('7. Защита от XSS, javascript: схем и CSS-инъекций в�
                     title: '<img src=x onerror=PWN_DRAFT>',
                     description: '"><svg onload=PWN_DDESC>',
                     authorHandle: '@"><script>PWN_DH</script>',
-                    styles: ['art'],
+                    authorUrl: 'javascript:PWN_DURL()',
+                    suggestedCategory: '"><img src=x onerror=PWN_SUGG>',
+                    styles: ['art', 'noir-custom'],
                     colors: ['red'],
                 },
             });
@@ -413,6 +428,213 @@ test('10. Брендинг «Тематека · Themateka», 0 иконок в 
     const pagesYml = fs.readFileSync(pagesYmlPath, 'utf8');
     assert.ok(pagesYml.includes('gh-pages'));
     assert.ok(fs.existsSync(path.join(REPO_ROOT, 'site', '.nojekyll')));
+});
+
+test('11. Полное отсутствие упоминаний FPS / fpsRating в каталоге, сортировках, пакетах и во всех рендерах UI', () => {
+    const rawCatText = fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8');
+    assert.equal(/fps/i.test(rawCatText), false, 'В site/catalog.json не должно оставаться упоминаний FPS или fpsRating');
+
+    assert.deepEqual(
+        SORT_OPTIONS.map(o => o.id),
+        ['newest', 'series', 'author', 'title'],
+        'Сортировки должны быть: newest, series, author, title (без fps)'
+    );
+    assert.equal(SORT_OPTIONS.some(o => /fps/i.test(o.id) || /fps/i.test(o.label)), false);
+
+    const cat = normalizeCatalog(JSON.parse(rawCatText), './');
+    for (const t of cat.themes) {
+        assert.equal('fpsRating' in t.features, false, `У темы ${t.id} не должно быть поля fpsRating`);
+    }
+
+    // Проверка сортировки «По названию»
+    const byTitle = filterAndSortThemes(cat.themes, Object.assign(createDefaultFilters(), { sortBy: 'title' }));
+    assert.equal(byTitle.length, cat.themes.length);
+    for (let i = 1; i < byTitle.length; i++) {
+        assert.ok(byTitle[i - 1].title.localeCompare(byTitle[i].title, 'ru') <= 0);
+    }
+
+    for (const skin of ['dark', 'bloom']) {
+        for (const activeTab of ['showcase', 'whatsnew', 'authors', 'installed', 'submit']) {
+            const html = renderFullShowcaseHtml(cat, {
+                mode: 'st',
+                skin,
+                activeTab,
+                sourcePanelOpen: false,
+                detailThemeId: cat.themes[0].id,
+                detailFrame: 'desktop',
+                installWallpapers: true,
+                filters: createDefaultFilters(),
+                selectedVariantBySeries: {},
+                cardFrameMap: {},
+                activeStThemeName: '',
+                installedMap: { [cat.themes[0].id]: { version: '1.0.0', stThemeName: cat.themes[0].stThemeName } },
+                seenIds: new Set(),
+                subscribedAuthors: new Set(['slopi']),
+                settings: {},
+                statusBanner: null,
+                submitDraft: {
+                    title: 'Тестовая тема',
+                    authorName: '@Slopi',
+                    authorUrl: '@sillysloppy',
+                    styles: ['art'],
+                    colors: ['dark'],
+                    animated: true,
+                },
+            });
+            assert.equal(/fps/i.test(html), false, `Обнаружено упоминание FPS в рендере (${skin}/${activeTab})`);
+        }
+    }
+});
+
+test('12. Ссылка на ТГ-канал креатора (ТГК), нормализация @channel -> https://t.me/channel и переход ко всем темам автора', () => {
+    assert.equal(normalizeCreatorUrl('@sillysloppy'), 'https://t.me/sillysloppy');
+    assert.equal(normalizeCreatorUrl('  @my_channel_2026  '), 'https://t.me/my_channel_2026');
+    assert.equal(normalizeCreatorUrl('t.me/sillysloppy'), 'https://t.me/sillysloppy');
+    assert.equal(normalizeCreatorUrl('telegram.me/sillysloppy'), 'https://t.me/sillysloppy');
+    assert.equal(normalizeCreatorUrl('https://t.me/sillysloppy'), 'https://t.me/sillysloppy');
+    assert.equal(normalizeCreatorUrl('https://boosty.to/creator'), 'https://boosty.to/creator');
+
+    // Опасные и битые ссылки должны резаться в пустую строку
+    assert.equal(normalizeCreatorUrl('javascript:alert(1)'), '');
+    assert.equal(normalizeCreatorUrl('http://t.me/sillysloppy'), '');
+    assert.equal(normalizeCreatorUrl('@"><script>alert(1)</script>'), '');
+    assert.equal(normalizeCreatorUrl('relative/path'), '');
+    assert.equal(normalizeCreatorUrl('https://t.me/'), '');
+
+    assert.equal(isTelegramUrl('https://t.me/sillysloppy'), true);
+    assert.equal(isTelegramUrl('https://boosty.to/creator'), false);
+    assert.equal(extractTelegramChannelTitle('https://t.me/sillysloppy'), 'sillysloppy');
+
+    const tgkBtn = renderCreatorChannelLinkHtml('@sillysloppy');
+    assert.ok(tgkBtn.includes('href="https://t.me/sillysloppy"'));
+    assert.ok(tgkBtn.includes('target="_blank" rel="noopener noreferrer"'));
+    assert.ok(tgkBtn.includes('✈ ТГК ↗'));
+
+    const extBtn = renderCreatorChannelLinkHtml('https://boosty.to/creator');
+    assert.ok(extBtn.includes('✈ Канал ↗'));
+
+    // Проверяем профиль Слопи в site/catalog.json и кнопки в рендере карточек, модалки, вкладки Авторы и живого превью конструктора
+    const cat = normalizeCatalog(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8')), './');
+    const slopi = cat.authors.find(a => a.id === 'slopi');
+    assert.ok(slopi);
+    assert.equal(slopi.url, 'https://t.me/sillysloppy');
+    assert.equal(slopi.channelTitle, 'sillysloppy');
+    const slopiThemesCount = cat.themes.filter(t => t.author.id === 'slopi').length;
+    assert.ok(slopiThemesCount >= 8);
+
+    const baseState = {
+        mode: 'st',
+        skin: 'dark',
+        sourcePanelOpen: false,
+        detailThemeId: 'potoskuem-red',
+        detailFrame: 'desktop',
+        installWallpapers: true,
+        filters: createDefaultFilters(),
+        selectedVariantBySeries: {},
+        cardFrameMap: {},
+        activeStThemeName: '',
+        installedMap: {},
+        seenIds: new Set(),
+        subscribedAuthors: new Set(['slopi']),
+        settings: {},
+        statusBanner: null,
+        submitDraft: {
+            title: 'Рассвет',
+            authorName: '@new_author',
+            authorUrl: '@new_author_tgk',
+            styles: ['cozy'],
+            colors: ['light'],
+        },
+    };
+
+    const showcaseHtml = renderFullShowcaseHtml(cat, Object.assign({}, baseState, { activeTab: 'showcase' }));
+    assert.ok(showcaseHtml.includes('href="https://t.me/sillysloppy"'));
+    assert.ok(showcaseHtml.includes('✈ ТГК ↗'));
+    assert.ok(showcaseHtml.includes('title="Показать все темы автора"'));
+    assert.ok(showcaseHtml.includes(`Все темы автора (${slopiThemesCount})`));
+
+    const authorsHtml = renderFullShowcaseHtml(cat, Object.assign({}, baseState, { activeTab: 'authors', detailThemeId: '' }));
+    assert.ok(authorsHtml.includes('href="https://t.me/sillysloppy"'));
+    assert.ok(authorsHtml.includes('✈ ТГК ↗'));
+
+    const submitHtml = renderFullShowcaseHtml(cat, Object.assign({}, baseState, { activeTab: 'submit', detailThemeId: '' }));
+    assert.ok(submitHtml.includes('href="https://t.me/new_author_tgk"'), 'Живое превью конструктора должно сразу рендерить нормализованную ссылку ТГК');
+    assert.ok(submitHtml.includes('✈ ТГК ↗'));
+});
+
+test('13. 12 базовых категорий + динамическое подхватывание catalog.categories[] + поле meta.suggestedCategory', () => {
+    const expectedIds = [
+        'minimalism',
+        'art',
+        'custom-layout',
+        'doomer',
+        'fantasy',
+        'gothic',
+        'scifi',
+        'retro',
+        'cozy',
+        'anime',
+        'fandom',
+        'holiday',
+    ];
+    assert.deepEqual(DEFAULT_CATEGORIES.map(c => c.id), expectedIds);
+    assert.equal(STYLE_FILTERS.length, 13); // 'all' + 12 базовых категорий
+
+    // Проверяем динамическое подхватывание новой одобренной категории из catalog.categories[] и незнакомого theme.styles[]
+    const rawWithDynamic = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8'));
+    rawWithDynamic.categories = [
+        ...(rawWithDynamic.categories || []),
+        { id: 'noir-detective', label: 'Нуар / Детектив' },
+    ];
+    rawWithDynamic.themes[0].styles = ['noir-detective', 'steampunk-world'];
+
+    const dynCat = normalizeCatalog(rawWithDynamic, './');
+    const resolved = resolveCatalogCategories(dynCat);
+    assert.ok(resolved.categories.some(c => c.id === 'noir-detective' && c.label === 'Нуар / Детектив'));
+    assert.ok(resolved.categories.some(c => c.id === 'steampunk-world'));
+
+    const dynHtml = renderFullShowcaseHtml(dynCat, {
+        mode: 'web',
+        skin: 'bloom',
+        activeTab: 'showcase',
+        sourcePanelOpen: false,
+        detailThemeId: '',
+        detailFrame: 'desktop',
+        installWallpapers: true,
+        filters: Object.assign(createDefaultFilters(), { style: 'noir-detective' }),
+        selectedVariantBySeries: {},
+        cardFrameMap: {},
+        activeStThemeName: '',
+        installedMap: {},
+        seenIds: new Set(),
+        subscribedAuthors: new Set(),
+        settings: {},
+        statusBanner: null,
+        submitDraft: { styles: ['art'], colors: ['dark'] },
+    });
+    assert.ok(dynHtml.includes('data-style="noir-detective"'), 'Динамическая категория должна появиться чипсом фильтра');
+    assert.ok(dynHtml.includes('Нуар / Детектив'));
+
+    // Проверяем экспорт meta.suggestedCategory и нормализацию @channel в buildCreatorThemePack
+    const { pack } = buildCreatorThemePack({
+        title: 'Детективный вечер',
+        description: 'Дождь и неоновая вывеска',
+        authorName: '@noir_maker',
+        authorUrl: '@noir_maker_channel',
+        styles: ['gothic', 'noir-detective'],
+        suggestedCategory: '   Нуар / Детектив   ',
+        colors: ['dark'],
+        animated: false,
+        minimalism: false,
+        stTheme: { name: 'Детективный вечер', custom_css: '.mes { opacity: 0.98; }' },
+    });
+    assert.equal(pack.meta.author.handle, '@noir_maker');
+    assert.equal(pack.meta.author.name, 'noir_maker');
+    assert.equal(pack.meta.author.url, 'https://t.me/noir_maker_channel');
+    assert.equal(pack.meta.author.channelTitle, 'noir_maker_channel');
+    assert.equal(pack.meta.suggestedCategory, 'Нуар / Детектив');
+    assert.deepEqual(pack.meta.styles, ['gothic', 'noir-detective']);
+    assert.equal('fpsRating' in pack.meta.features, false);
 });
 
 console.log(`\nВСЕ ТЕСТЫ ПРОЙДЕНЫ УСПЕШНО: ${passed}/${passed}!`);
