@@ -856,12 +856,21 @@ html.full-moon .logo-moon {
     color: var(--muted);
 }
 
+.hero-stats li {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
 .hero-stats b {
     position: relative;
-    display: inline-block;
-    min-width: 1.2em;
-    margin-right: 4px;
-    font: 600 30px var(--serif);
+    display: inline-grid;
+    place-items: center;
+    min-width: 46px;
+    height: 46px;
+    padding: 0 6px 4px;
+    margin-right: 2px;
+    font: 600 30px/1 var(--serif);
     color: var(--pearl);
     text-align: center;
     --sk: rgba(184, 212, 234, 0.6);

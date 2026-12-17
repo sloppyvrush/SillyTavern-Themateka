@@ -86,14 +86,11 @@ function refreshDecor(root) {
 function renderStats() {
     const themes = state.catalog.themes;
     const authors = state.catalog.authors.length;
-    const series = new Set(themes.filter(t => t.series?.id).map(t => t.series.id));
-    const repaints = themes.filter(t => t.series?.id).length;
     const ul = $('[data-stats]');
     if (!ul) return;
     ul.innerHTML = `
         <li><b data-sketch="circle" data-seed="st-a">${themes.length}</b> ${plural(themes.length, ['тема', 'темы', 'тем'])}</li>
-        <li><b data-sketch="circle" data-seed="st-b">${authors}</b> ${plural(authors, ['автор', 'автора', 'авторов'])}</li>
-        <li><b data-sketch="circle" data-seed="st-c">${repaints}</b> ${plural(repaints, ['перекрас', 'перекраса', 'перекрасов'])} в ${series.size} ${plural(series.size, ['серии', 'сериях', 'сериях'])}</li>`;
+        <li><b data-sketch="circle" data-seed="st-b">${authors}</b> ${plural(authors, ['автор', 'автора', 'авторов'])}</li>`;
     refreshDecor(ul);
 }
 
