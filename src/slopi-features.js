@@ -1,5 +1,5 @@
-// Автоматическая встроенная поддержка фирменных фич тем Слопи (без ручного патча index.html и без галочек!).
-// Если на локальной SillyTavern Слопи патч в public/index.html уже установлен, модуль аккуратно определяет его
+// Автоматическая встроенная поддержка фирменных фич тем Слоппи (без ручного патча index.html и без галочек!).
+// Если на локальной SillyTavern Слоппи патч в public/index.html уже установлен, модуль аккуратно определяет его
 // и не дублирует кнопку #ptTopBarToggle, спойлер #ptCustomCssToggle и якорь редактирования.
 
 import { sanitizeHexColor } from './security.js';
@@ -29,7 +29,7 @@ let getRuntimeContext = () => ({ activeThemeName: '', pairedBgMap: {} });
 let lastViewportMobile = null;
 
 /**
- * Проверяет, установлен ли локальный патч Слопи в public/index.html, чтобы никогда не дублировать элементы.
+ * Проверяет, установлен ли локальный патч Слоппи в public/index.html, чтобы никогда не дублировать элементы.
  * @returns {boolean}
  */
 export function hasNativeLocalPotoskuemPatch() {
@@ -53,7 +53,7 @@ export function detectPotoskuemVariant(themeName) {
 }
 
 /**
- * Проверяет, принадлежит ли активная тема авторским сериям Слопи.
+ * Проверяет, принадлежит ли активная тема авторским сериям Слоппи.
  * @param {string} themeName
  * @returns {boolean}
  */
@@ -104,7 +104,7 @@ function setTopBarOpen(bar, btn, wrap, open) {
 }
 
 function syncCollapsibleTopBar(themeName) {
-    // Если в index.html уже работает нативный скрипт Слопи — уступаем ему на 100%, чтобы не дублировать кнопку
+    // Если в index.html уже работает нативный скрипт Слоппи — уступаем ему на 100%, чтобы не дублировать кнопку
     if (hasNativeLocalPotoskuemPatch()) return;
 
     const bar = document.getElementById('extensionTopBar');
@@ -254,7 +254,7 @@ function syncLocalSplashAttribute(themeName) {
 }
 
 /**
- * Показывает мягкую декларативную мини-заставку с окнами при переключении тем Слопи на чистой ST
+ * Показывает мягкую декларативную мини-заставку с окнами при переключении тем Слоппи на чистой ST
  * (без единой строчки чужого JS — только безопасные параметры заголовка и цвета акцента).
  * @param {{ title?: string, subtitle?: string, accentColor?: string }} splashInfo
  */
@@ -378,7 +378,7 @@ export function syncSlopiThemeFeatures(explicitThemeName) {
 }
 
 /**
- * Инициализирует автоматическое сопровождение фирменных тем Слопи.
+ * Инициализирует автоматическое сопровождение фирменных тем Слоппи.
  * @param {() => { activeThemeName: string, pairedBgMap: Record<string, { desktopName: string, mobileName: string }>, onApplyBackground?: (bgName: string) => void }} contextGetter
  */
 export function initSlopiThemeFeatures(contextGetter) {

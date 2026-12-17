@@ -1,14 +1,229 @@
 <!DOCTYPE html>
-<html lang="ru" data-page-skin="dark">
+<html lang="ru">
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Тематека · Themateka — Витрина тем SillyTavern</title>
-    <meta name="description" content="Тематека (Themateka) — авторская витрина и картотека тем и парных обоев для SillyTavern: живые фильтры по цветам и стилям, превью ПК и телефона, установка в 1 клик." />
+    <meta name="description" content="Тематека (Themateka) — ночной архив тем и парных обоев для SillyTavern: превью ПК и телефона на весь экран, перекрасы серий, установка в 1 клик из расширения." />
+    <meta name="theme-color" content="#160f19" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23160f19'/%3E%3Cpath d='M38 12a20 20 0 1 0 14 34A17 17 0 1 1 38 12z' fill='%23f4ede6'/%3E%3Cpath d='M46 14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='%23f2a7bd'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="./fonts/fonts.css" />
+    <link rel="stylesheet" href="./fonts/night.css" />
     <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-    <div id="sttgWebApp" class="sttg-web-mount"></div>
+    <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+            <radialGradient id="ddGlow">
+                <stop offset="0" stop-color="#e9f3ff" stop-opacity="0.95" />
+                <stop offset="0.25" stop-color="#b8d4ea" stop-opacity="0.55" />
+                <stop offset="0.6" stop-color="#f2a7bd" stop-opacity="0.16" />
+                <stop offset="1" stop-color="#f2a7bd" stop-opacity="0" />
+            </radialGradient>
+            <filter id="boil" x="-10%" y="-10%" width="120%" height="120%">
+                <feTurbulence id="boilNoise" type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="1" />
+                <feDisplacementMap in="SourceGraphic" scale="2.4" />
+            </filter>
+        </defs>
+    </svg>
+
+    <div class="bg" aria-hidden="true">
+        <div class="bg-paper"></div>
+        <div class="bg-art" data-art-host><img alt="" data-art="bg-desktop" data-art-mobile="bg-mobile" /></div>
+        <div class="bg-moon"></div>
+        <canvas id="dust"></canvas>
+    </div>
+
+    <aside class="side side-left" data-art-host aria-hidden="true">
+        <img alt="" class="side-persona" data-art="persona-side-left" />
+        <div class="side-fallback">
+            <div class="charm" style="--len:150px; --d:0s"><span class="thread"></span><span data-doodle="moon" data-seed="side1"></span></div>
+            <div class="charm charm-sm" style="--len:290px; --d:-1.4s"><span class="thread"></span><span data-doodle="star" data-seed="side2"></span></div>
+            <div class="charm" style="--len:400px; --d:-2.6s"><span class="thread"></span><span data-doodle="jar" data-seed="side3"></span></div>
+        </div>
+    </aside>
+    <aside class="side side-right" data-art-host aria-hidden="true">
+        <div class="side-fallback">
+            <div class="charm charm-sm" style="--len:110px; --d:-0.8s"><span class="thread"></span><span data-doodle="star" data-seed="side4" data-fill="fill-rose"></span></div>
+            <div class="charm" style="--len:230px; --d:-2s"><span class="thread"></span><span data-doodle="envelope" data-seed="side5"></span></div>
+            <div class="charm charm-wide" style="--len:380px; --d:-3.1s"><span class="thread"></span><span data-doodle="pearls" data-seed="side6"></span></div>
+        </div>
+    </aside>
+
+    <header class="top">
+        <a class="logo" href="#top" data-act="logo">
+            <span class="logo-moon" data-doodle="moon" data-seed="logo"></span>
+            <span class="logo-word">Тематека</span>
+            <span class="logo-sub">themateka</span>
+        </a>
+        <nav class="nav">
+            <a href="#showcase">Витрина</a>
+            <a href="#authors">Авторы</a>
+            <a href="#submit">Прислать тему</a>
+        </nav>
+        <div class="top-actions">
+            <a class="btn btn-ghost btn-sm" data-ref="repo" href="https://github.com/sloppyvrush/SillyTavern-Themateka" target="_blank" rel="noopener">GitHub</a>
+            <button type="button" class="btn btn-rose btn-sm" data-act="copy-install" data-sketch="box-light" data-seed="install-top">Установить</button>
+        </div>
+    </header>
+
+    <main id="top">
+        <section class="hero">
+            <div class="hero-text">
+                <p class="hand hero-kicker" data-reveal><span data-night-kicker>ночной архив тем для SillyTavern</span> <span class="tiny-star" data-doodle="sparkle" data-seed="k1"></span></p>
+                <h1 class="hero-title" aria-label="Тематека"><span class="split" data-split>Тематека</span></h1>
+                <div class="hero-underline" data-sketch="underline" data-seed="hero-u"></div>
+                <p class="hero-lead" data-reveal>Темы, обои и заставки от авторов, которых мы любим. Открой превью на весь экран, пролистай перекрасы, скачай&nbsp;— или поставь в один клик прямо из таверны.</p>
+                <div class="hero-cta" data-reveal>
+                    <a class="btn btn-rose btn-lg" href="#showcase" data-sketch="box" data-seed="cta1">Открыть витрину</a>
+                    <button type="button" class="btn btn-ghost btn-lg" data-act="toggle-howto" data-sketch="box-light" data-seed="cta2">Как установить?</button>
+                </div>
+                <div class="howto" hidden data-howto>
+                    <div class="howto-card" data-sketch="box-hatch" data-seed="howto">
+                        <ol>
+                            <li><span class="num" data-sketch="circle" data-seed="n1">1</span>В таверне открой <b>Extensions → Install extension</b>.</li>
+                            <li><span class="num" data-sketch="circle" data-seed="n2">2</span>Вставь ссылку <button type="button" class="link-copy" data-act="copy-install">github.com/sloppyvrush/SillyTavern-Themateka</button></li>
+                            <li><span class="num" data-sketch="circle" data-seed="n3">3</span>Ищи палитру <b>«Тематека»</b> в настройках, у волшебной палочки или в панели расширений.</li>
+                        </ol>
+                    </div>
+                </div>
+                <ul class="hero-stats hand" data-stats data-reveal>
+                    <li><b data-stat="themes">—</b> тем</li>
+                    <li><b data-stat="authors">—</b> автора</li>
+                    <li><b data-stat="series">—</b> перекрасов</li>
+                </ul>
+            </div>
+
+            <div class="hero-stage" data-art-host>
+                <div class="stage-moon"></div>
+                <div class="stage-sketch" data-sketch="circle-double" data-seed="stage"></div>
+                <svg class="stage-guides" viewBox="0 0 400 400" aria-hidden="true">
+                    <path class="sk-path" style="--len:420" d="M-10 202 C 120 199, 280 204, 410 200" />
+                    <path class="sk-path" style="--len:420" d="M201 -10 C 198 120, 204 280, 199 410" />
+                    <path class="sk-path faint" style="--len:120" d="M70 300 l14 -6 M300 92 l12 -8 M88 92 l10 10" />
+                </svg>
+                <span class="hand stage-note stage-note-1">ø луны · 1:1</span>
+                <img class="stage-mascot" alt="Лисичка-хранительница Тематеки" data-art="mascot-hero" />
+                <button type="button" class="stage-jar" data-act="release-beetle" aria-label="Банка с жуком-светлячком">
+                    <span data-doodle="jar" data-seed="hero"></span>
+                </button>
+                <div class="stage-hint hand">
+                    <span data-arrow="[[0.95,0.1],[0.55,0.15],[0.2,0.55],[0.08,0.95]]" data-w="90" data-h="70" data-seed="jarhint"></span>
+                    <span class="stage-hint-text">жук-светлячок.<br />не выпускать!</span>
+                </div>
+                <span class="float f1 boil" data-doodle="swatch" data-seed="h1"></span>
+                <span class="float f2 boil" data-doodle="envelope" data-seed="h2"></span>
+                <span class="float f3 boil" data-doodle="star" data-seed="h3"></span>
+                <span class="float f4 boil" data-doodle="brush" data-seed="h4"></span>
+                <span class="float f5 boil" data-doodle="star" data-seed="h5" data-fill="fill-rose"></span>
+                <span class="float f6 boil" data-doodle="vine" data-seed="h6"></span>
+            </div>
+        </section>
+
+        <section class="ribbon" aria-label="Свежие страницы альбома">
+            <div class="ribbon-head">
+                <h2 class="hand">свежие страницы альбома</h2>
+                <span class="ribbon-arrow" data-arrow="[[0.02,0.3],[0.4,0.05],[0.75,0.35],[0.98,0.85]]" data-w="120" data-h="46" data-seed="ribbon"></span>
+                <span class="hand ribbon-note">тыкни — откроется на весь экран</span>
+            </div>
+            <div class="ribbon-track" data-ribbon></div>
+        </section>
+
+        <div class="divider" aria-hidden="true"><span class="dv-star" data-doodle="sparkle" data-seed="dv1"></span><span class="dv-main" data-doodle="pearls" data-seed="dv1"></span><span class="dv-star" data-doodle="sparkle" data-seed="dv2"></span></div>
+
+        <section class="section" id="showcase">
+            <div class="section-head">
+                <h2 class="section-title">Витрина</h2>
+                <p class="hand section-note">листай, примеряй, утаскивай к себе <span data-doodle="heart" data-seed="sh" class="tiny-doodle"></span></p>
+            </div>
+            <div class="filters" data-filters></div>
+            <div class="grid-meta hand" data-grid-meta></div>
+            <div class="grid" data-grid></div>
+        </section>
+
+        <div class="divider" aria-hidden="true"><span class="dv-star" data-doodle="star" data-seed="dv3"></span><span class="dv-main" data-doodle="vine" data-seed="dv3"></span><span class="dv-star" data-doodle="star" data-seed="dv4" data-fill="fill-rose"></span></div>
+
+        <section class="section" id="authors">
+            <div class="section-head">
+                <h2 class="section-title">Авторы альбома</h2>
+                <p class="hand section-note">люди, которые рисуют таверну изнутри</p>
+                <a class="hand head-aside" href="#submit">хочешь сюда? <span data-arrow="[[0.02,0.2],[0.45,0.1],[0.75,0.55],[0.98,0.95]]" data-w="54" data-h="34" data-seed="aside"></span></a>
+            </div>
+            <div class="authors" data-authors></div>
+        </section>
+
+        <div class="divider" aria-hidden="true"><span class="dv-star" data-doodle="sparkle" data-seed="dv5"></span><span class="dv-main dv-moon" data-doodle="moon" data-seed="dv5"></span><span class="dv-star" data-doodle="sparkle" data-seed="dv6"></span></div>
+
+        <section class="section submit" id="submit">
+            <div class="submit-art" data-art-host>
+                <img alt="" data-art="mascot-paint" />
+                <div class="submit-fallback">
+                    <span class="sub-env boil" data-doodle="envelope" data-seed="submit"></span>
+                    <span class="sub-brush" data-doodle="brush" data-seed="submit2"></span>
+                    <span class="sub-sw" data-doodle="swatch" data-seed="submit3"></span>
+                </div>
+            </div>
+            <div class="submit-body">
+                <h2 class="section-title">Прислать тему</h2>
+                <p class="hand section-note">лисичка-почтальон отнесёт её на модерацию</p>
+                <ol class="steps">
+                    <li class="step" data-reveal>
+                        <span class="num" data-sketch="circle" data-seed="s1">1</span>
+                        <div><b>Собери файлы</b><p>JSON темы из таверны, превью ПК (16:9) и телефона (9:16), по желанию — парные обои.</p></div>
+                    </li>
+                    <li class="step-arrow" aria-hidden="true"><span data-arrow="[[0.15,0.05],[0.05,0.5],[0.25,0.95]]" data-w="40" data-h="38" data-seed="st1"></span></li>
+                    <li class="step" data-reveal>
+                        <span class="num" data-sketch="circle" data-seed="s2">2</span>
+                        <div><b>Напиши боту</b><p>Команда <code>/submit</code> у <a data-ref="bot" href="https://t.me/SloppyHelper_bot" target="_blank" rel="noopener">@SloppyHelper_bot</a> — бот спросит всё по шагам или примет готовый <code>theme-pack.json</code>.</p></div>
+                    </li>
+                    <li class="step-arrow" aria-hidden="true"><span data-arrow="[[0.2,0.05],[0.35,0.5],[0.15,0.95]]" data-w="40" data-h="38" data-seed="st2"></span></li>
+                    <li class="step" data-reveal>
+                        <span class="num" data-sketch="circle" data-seed="s3">3</span>
+                        <div><b>Модерация</b><p>Проверим безопасность и красоту — тема появится тут и в расширении у всех.</p></div>
+                    </li>
+                </ol>
+                <div class="submit-cta">
+                    <a class="btn btn-rose btn-lg" data-ref="bot" href="https://t.me/SloppyHelper_bot" target="_blank" rel="noopener" data-sketch="box" data-seed="botcta">Написать @SloppyHelper_bot</a>
+                </div>
+                <details class="packer" data-packer>
+                    <summary class="hand">или собрать theme-pack.json прямо тут ↓</summary>
+                    <div class="packer-body" data-packer-body></div>
+                </details>
+            </div>
+        </section>
+    </main>
+
+    <footer class="foot">
+        <div class="foot-edge" data-sketch="line" data-seed="foot"></div>
+        <div class="foot-peek" data-art-host>
+            <img alt="" data-art="mascot-peek" />
+        </div>
+        <div class="foot-inner">
+            <div class="foot-brand">
+                <span class="logo-word">Тематека</span>
+                <p class="hand">сделано ночью, с любовью и банкой светлячков · <a href="https://t.me/sillysloppy" target="_blank" rel="noopener">Слоппи ♥</a></p>
+            </div>
+            <div class="foot-links">
+                <a data-ref="bot" href="https://t.me/SloppyHelper_bot" target="_blank" rel="noopener">Предложить тему</a>
+                <a data-ref="bot" href="https://t.me/SloppyHelper_bot" target="_blank" rel="noopener">Баг-репорт</a>
+                <a data-ref="repo" href="https://github.com/sloppyvrush/SillyTavern-Themateka" target="_blank" rel="noopener">GitHub</a>
+                <button type="button" class="paw-btn" data-act="paw" aria-label="Лапка">
+                    <span data-doodle="paw" data-seed="foot"></span>
+                </button>
+            </div>
+        </div>
+    </footer>
+
+    <button type="button" class="helper" data-act="helper" aria-label="Лисичка-помощница" data-art-host>
+        <img alt="" data-art="mascot-avatar" />
+        <span class="helper-fallback" data-doodle="jar" data-seed="helper"></span>
+        <span class="helper-ring" data-sketch="circle" data-seed="helper"></span>
+    </button>
+    <div class="bubble hand" data-bubble hidden></div>
+    <div class="toast" data-toast role="status" aria-live="polite"></div>
+    <div class="peek" data-art-host data-peek aria-hidden="true"><img alt="" data-art="mascot-peek" /></div>
+    <div class="lightbox" data-lightbox hidden></div>
+
     <script type="module" src="./app.js"></script>
 </body>
 </html>

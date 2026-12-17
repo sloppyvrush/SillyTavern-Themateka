@@ -191,7 +191,7 @@ export function normalizeAndValidateSubmission(
     };
   }
 
-  // 6. Спец-скрипты и заставки встроены в само расширение ТОЛЬКО для авторских тем Слопи.
+  // 6. Спец-скрипты и заставки встроены в само расширение ТОЛЬКО для авторских тем Слоппи.
   // Для гостевых креаторов любые поля capabilities игнорируются/обнуляются (никаких чужих скриптов и модулей).
   let capabilities = {
     collapsibleTopBar: false,
@@ -282,7 +282,7 @@ export function normalizeAndValidateSubmission(
     }
   }
 
-  // Обои гостевых тем сохраняются как чистые статические файлы (wallpaperDesktop / wallpaperMobile) без спец-скриптов Слопи
+  // Обои гостевых тем сохраняются как чистые статические файлы (wallpaperDesktop / wallpaperMobile) без спец-скриптов Слоппи
   if (allowOwnerCapabilities && (assets.wallpaperDesktop || assets.wallpaperMobile) && !capabilities.pairedWallpapers) {
     capabilities.pairedWallpapers = {
       enabled: true,

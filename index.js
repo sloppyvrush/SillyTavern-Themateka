@@ -385,7 +385,7 @@ async function handleInstallOrApplyTheme(themeId, forceInstall = false) {
             }
         }
 
-        // Включаем встроенную автоматику фирменных тем Слопи (заставка / кнопка верхней панели / CSS-спойлер)
+        // Включаем встроенную автоматику фирменных тем Слоппи (заставка / кнопка верхней панели / CSS-спойлер)
         syncSlopiThemeFeatures(theme.stThemeName);
         if (theme.capabilities?.loadingSplash?.enabled) {
             playDeclarativeThemeSplash(theme.capabilities.loadingSplash);

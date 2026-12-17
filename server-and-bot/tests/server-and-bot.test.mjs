@@ -251,7 +251,7 @@ test('server.mjs: CORS (*), ETag + 304 Not Modified, Cache-Control и защит
   }
 });
 
-test('bot.mjs + publisher.mjs: приём theme-pack.json и пошагового /submit, карточка Слопи, доработка и публикация в 1 клик (VPS + GitHub зеркало)', async () => {
+test('bot.mjs + publisher.mjs: приём theme-pack.json и пошагового /submit, карточка Слоппи, доработка и публикация в 1 клик (VPS + GitHub зеркало)', async () => {
   const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'sttg-bot-'));
   const siteDir = path.join(tmpRoot, 'site');
   const dataDir = path.join(tmpRoot, 'data');
@@ -263,7 +263,7 @@ test('bot.mjs + publisher.mjs: приём theme-pack.json и пошаговог�
         schemaVersion: 1,
         catalogVersion: '2026.12.17-1',
         updatedAt: '2026-12-17T10:00:00.000Z',
-        authors: [{ id: 'slopi', name: 'Slopi', handle: '@Slopi', verified: true }],
+        authors: [{ id: 'slopi', name: 'Sloppy', handle: '@Sloppy', verified: true }],
         themes: [],
       },
       null,
@@ -285,7 +285,7 @@ test('bot.mjs + publisher.mjs: приём theme-pack.json и пошаговог�
     TELEGRAM_BOT_TOKEN: '123456:TEST_MOCK_TOKEN',
     ADMIN_TELEGRAM_ID: String(ADMIN_ID),
     GITHUB_TOKEN: 'ghp_mock_token_for_unit_test',
-    GITHUB_OWNER: 'Slopi',
+    GITHUB_OWNER: 'sloppyvrush',
     GITHUB_REPO: 'SillyTavern-ThemeGallery',
     GITHUB_BRANCH: 'main',
     GITHUB_SITE_PREFIX: 'site',
@@ -362,7 +362,7 @@ test('bot.mjs + publisher.mjs: приём theme-pack.json и пошаговог�
         return new Response(
           JSON.stringify({
             sha: 'commit_777abcdef',
-            html_url: 'https://github.com/Slopi/SillyTavern-ThemeGallery/commit/commit_777abcdef',
+            html_url: 'https://github.com/sloppyvrush/SillyTavern-ThemeGallery/commit/commit_777abcdef',
           }),
           { status: 201 },
         );
@@ -422,7 +422,7 @@ test('bot.mjs + publisher.mjs: приём theme-pack.json и пошаговог�
       },
     });
 
-    // Проверяем, что Слопи (ADMIN_ID) получила альбом превьюшек и карточку с кнопкой «Одобрить»
+    // Проверяем, что Слоппи (ADMIN_ID) получила альбом превьюшек и карточку с кнопкой «Одобрить»
     const mediaGroupCall = sentTelegramCalls.find(
       (c) => c.method === 'sendMediaGroup' && String(c.payload.chat_id) === String(ADMIN_ID),
     );
@@ -456,12 +456,12 @@ test('bot.mjs + publisher.mjs: приём theme-pack.json и пошаговог�
     );
     assert.match(intruderAlert.payload.text, /только администратору/);
 
-    // 3. Слопи сначала отправляет комментарий «На доработку»
+    // 3. Слоппи сначала отправляет комментарий «На доработку»
     await bot.processUpdate({
       update_id: 3,
       callback_query: {
         id: 'cb_revise',
-        from: { id: ADMIN_ID, username: 'Slopi' },
+        from: { id: ADMIN_ID, username: 'Sloppy' },
         data: `mod:revise:${subId}`,
         message: { message_id: 105, chat: { id: ADMIN_ID } },
       },
@@ -470,7 +470,7 @@ test('bot.mjs + publisher.mjs: приём theme-pack.json и пошаговог�
       update_id: 4,
       message: {
         message_id: 12,
-        from: { id: ADMIN_ID, username: 'Slopi' },
+        from: { id: ADMIN_ID, username: 'Sloppy' },
         chat: { id: ADMIN_ID },
         text: 'Очень нежно! Осветли чуть-чуть текст цитат, и сразу опубликуем.',
       },
@@ -484,12 +484,12 @@ test('bot.mjs + publisher.mjs: приём theme-pack.json и пошаговог�
     );
     assert.ok(revisionToCreator, 'Креатор должен получить текст комментария на доработку');
 
-    // 4. Слопи нажимает «✅ Одобрить и опубликовать»!
+    // 4. Слоппи нажимает «✅ Одобрить и опубликовать»!
     await bot.processUpdate({
       update_id: 5,
       callback_query: {
         id: 'cb_approve',
-        from: { id: ADMIN_ID, username: 'Slopi' },
+        from: { id: ADMIN_ID, username: 'Sloppy' },
         data: `mod:approve:${subId}`,
         message: { message_id: 105, chat: { id: ADMIN_ID } },
       },
@@ -726,7 +726,7 @@ test('STORAGE_MODE=github: автономная работа на VPS без ../
     catalogVersion: '2026.12.17-3',
     updatedAt: '2026-12-17T12:00:00Z',
     title: 'Картотека Тем · SillyTavern',
-    authors: [{ id: 'slopi', name: 'Slopi', handle: '@Slopi', verified: true }],
+    authors: [{ id: 'slopi', name: 'Sloppy', handle: '@Sloppy', verified: true }],
     themes: [{ id: 'potoskuem-red', slug: 'potoskuem-red', title: 'Русская тоска · Потоскуем' }],
   };
 
@@ -854,7 +854,7 @@ test('STORAGE_MODE=github: автономная работа на VPS без ../
       update_id: 3,
       callback_query: {
         id: 'cb_gh_ok',
-        from: { id: ADMIN_ID, username: 'Slopi' },
+        from: { id: ADMIN_ID, username: 'Sloppy' },
         data: `mod:approve:${subId}`,
         message: { message_id: 5, chat: { id: ADMIN_ID } },
       },
@@ -1039,12 +1039,12 @@ test('bot.mjs: главное меню по /start и поток баг-репо
     const bugId = adminBugBtns[0][0].callback_data.split(':')[2];
     assert.match(bugId, /^b_[a-f0-9]+$/);
 
-    // 5. Слопи нажимает «✅ Взяла в работу (уведомить автора)»
+    // 5. Слоппи нажимает «✅ Взяла в работу (уведомить автора)»
     await bot.processUpdate({
       update_id: 7,
       callback_query: {
         id: 'cb_bm_take',
-        from: { id: ADMIN_ID, username: 'Slopi' },
+        from: { id: ADMIN_ID, username: 'Sloppy' },
         data: `bugmod:take:${bugId}`,
         message: { message_id: 70, chat: { id: ADMIN_ID } },
       },
@@ -1057,12 +1057,12 @@ test('bot.mjs: главное меню по /start и поток баг-репо
     );
     assert.ok(tookNotice, 'Автор должен получить уведомление о взятии тикета в работу');
 
-    // 6. Слопи нажимает «💬 Ответить автору через бота» и отправляет ответ (без раскрытия лички!)
+    // 6. Слоппи нажимает «💬 Ответить автору через бота» и отправляет ответ (без раскрытия лички!)
     await bot.processUpdate({
       update_id: 8,
       callback_query: {
         id: 'cb_bm_reply',
-        from: { id: ADMIN_ID, username: 'Slopi' },
+        from: { id: ADMIN_ID, username: 'Sloppy' },
         data: `bugmod:reply:${bugId}`,
         message: { message_id: 70, chat: { id: ADMIN_ID } },
       },
@@ -1071,7 +1071,7 @@ test('bot.mjs: главное меню по /start и поток баг-репо
       update_id: 9,
       message: {
         message_id: 15,
-        from: { id: ADMIN_ID, username: 'Slopi' },
+        from: { id: ADMIN_ID, username: 'Sloppy' },
         chat: { id: ADMIN_ID },
         text: 'Спасибо за лог! Починила обновление свайпа в v1.4.2, обнови расширение ❤️',
       },
@@ -1083,18 +1083,18 @@ test('bot.mjs: главное меню по /start и поток баг-репо
         String(c.payload.chat_id) === String(REPORTER_ID) &&
         c.payload.text.includes('Починила обновление свайпа'),
     );
-    assert.ok(deliveredReply, 'Автор должен получить ответ Слопи через бота');
+    assert.ok(deliveredReply, 'Автор должен получить ответ Слоппи через бота');
     assert.ok(
       !deliveredReply.payload.text.includes(String(ADMIN_ID)),
-      'Личный ID Слопи никогда не должен светиться в ответе пользователю',
+      'Личный ID Слоппи никогда не должен светиться в ответе пользователю',
     );
 
-    // 7. Слопи закрывает тикет
+    // 7. Слоппи закрывает тикет
     await bot.processUpdate({
       update_id: 10,
       callback_query: {
         id: 'cb_bm_close',
-        from: { id: ADMIN_ID, username: 'Slopi' },
+        from: { id: ADMIN_ID, username: 'Sloppy' },
         data: `bugmod:close:${bugId}`,
         message: { message_id: 70, chat: { id: ADMIN_ID } },
       },
@@ -1106,7 +1106,7 @@ test('bot.mjs: главное меню по /start и поток баг-репо
   }
 });
 
-test('STORAGE_MODE=github_ssh: пуш через Git без PAT-токена от автора sloppyvrush <> сразу в main (site/...) и gh-pages (/ + .nojekyll), плюс админ-приветствие Слопи', async () => {
+test('STORAGE_MODE=github_ssh: пуш через Git без PAT-токена от автора sloppyvrush <> сразу в main (site/...) и gh-pages (/ + .nojekyll), плюс админ-приветствие Слоппи', async () => {
   const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'sttg-gitssh-'));
   const bareRepo = path.join(tmpRoot, 'origin.git');
   const seedWork = path.join(tmpRoot, 'seed-work');
@@ -1132,7 +1132,7 @@ test('STORAGE_MODE=github_ssh: пуш через Git без PAT-токена о�
       updatedAt: '2026-12-17T10:00:00Z',
       title: 'Тематека · Themateka',
       botUrl: 'https://t.me/SloppyHelper_bot',
-      authors: [{ id: 'slopi', name: 'Slopi', handle: '@Slopi', verified: true }],
+      authors: [{ id: 'slopi', name: 'Sloppy', handle: '@Sloppy', verified: true }],
       themes: [{ id: 'potoskuem-red', slug: 'potoskuem-red', title: 'Русская тоска · Потоскуем' }],
     };
 
@@ -1217,7 +1217,7 @@ test('STORAGE_MODE=github_ssh: пуш через Git без PAT-токена о�
     const pub = createPublisher(cfg);
     const bot = createModerationBot(cfg, { publisher: pub, fetchImpl: mockSshBotFetch });
 
-    // Проверяем, что Слопи видит админ-баннер по /start
+    // Проверяем, что Слоппи видит админ-баннер по /start
     await bot.processUpdate({
       update_id: 1,
       message: {
@@ -1229,7 +1229,7 @@ test('STORAGE_MODE=github_ssh: пуш через Git без PAT-токена о�
     });
     assert.match(tgCalls.at(-1).payload.text, /Привет, Sloppy! Ты распознана как администратор/);
 
-    // Креатор отправляет тему, Слопи нажимает «Одобрить»
+    // Креатор отправляет тему, Слоппи нажимает «Одобрить»
     const packBuf = Buffer.from(
       JSON.stringify({
         packFormat: 'st-theme-gallery-pack/v1',
@@ -1450,7 +1450,7 @@ test('UX бота: кнопка «⬅ Назад» с сохранением ч�
       title: 'Тематека · Themateka',
       botUrl: 'https://t.me/SloppyHelper_bot',
       categories: DEFAULT_STYLE_CATEGORIES,
-      authors: [{ id: 'slopi', name: 'Slopi', handle: '@Slopi', url: 'https://t.me/sillysloppy', channelTitle: 'sillysloppy', verified: true }],
+      authors: [{ id: 'slopi', name: 'Sloppy', handle: '@Sloppy', url: 'https://t.me/sillysloppy', channelTitle: 'sillysloppy', verified: true }],
       themes: [],
     };
 
@@ -1802,14 +1802,14 @@ test('UX бота: кнопка «⬅ Назад» с сохранением ч�
       callback_query: { id: 'cb_fin', from: { id: USER_A }, data: 'wiz:finish_now', message: { message_id: 35, chat: { id: USER_A } } },
     });
 
-    // --- В. Проверяем карточку модерации для Слопи: уведомление о новой категории и ДВЕ кнопки одобрения ---
+    // --- В. Проверяем карточку модерации для Слоппи: уведомление о новой категории и ДВЕ кнопки одобрения ---
     const modCardA = tgCalls.find(
       (c) =>
         c.method === 'sendMessage' &&
         String(c.payload.chat_id) === String(ADMIN_ID) &&
         c.payload.text.includes('Дождь на Фонтанке'),
     );
-    assert.ok(modCardA, 'Слопи должна получить карточку модерации');
+    assert.ok(modCardA, 'Слоппи должна получить карточку модерации');
     assert.ok(
       modCardA.payload.text.includes('💡 Креатор предложил добавить новую категорию: «Нуар / Детектив»'),
     );
@@ -1825,7 +1825,7 @@ test('UX бота: кнопка «⬅ Назад» с сохранением ч�
     const approveCatData = modCardA.payload.reply_markup.inline_keyboard[0][0].callback_data;
     assert.match(approveCatData, /^mod:approve_cat:s_[a-f0-9]+$/);
 
-    // Вариант 1: Слопи нажимает «✅ Одобрить + добавить категорию» -> категория добавляется в catalog.categories[] и theme.styles[] в main + gh-pages!
+    // Вариант 1: Слоппи нажимает «✅ Одобрить + добавить категорию» -> категория добавляется в catalog.categories[] и theme.styles[] в main + gh-pages!
     await bot.processUpdate({
       update_id: 30,
       callback_query: {
@@ -1855,7 +1855,7 @@ test('UX бота: кнопка «⬅ Назад» с сохранением ч�
     assert.equal(mainCatAfterA.themes[0].author.channelTitle, 'noir_tg_club');
     assert.equal('fpsRating' in mainCatAfterA.themes[0].features, false);
 
-    // --- Г. Вариант 2: Второй креатор присылает theme-pack.json с meta.suggestedCategory, а Слопи нажимает «✅ Одобрить (без новой категории)» ---
+    // --- Г. Вариант 2: Второй креатор присылает theme-pack.json с meta.suggestedCategory, а Слоппи нажимает «✅ Одобрить (без новой категории)» ---
     const packB = Buffer.from(
       JSON.stringify({
         packFormat: 'st-theme-gallery-pack/v1',

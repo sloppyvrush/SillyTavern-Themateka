@@ -21,7 +21,7 @@ flowchart LR
         HTTP["HTTP-сервер + Caddy/Nginx HTTPS<br/>(CORS: *, ETag 304, gzip)"]
     end
 
-    subgraph Admin["Telegram Слопи"]
+    subgraph Admin["Telegram Слоппи"]
         Card["Альбом превью + Карточка<br/>[✅ Одобрить] [💬 На доработку] [❌ Отклонить]"]
     end
 
@@ -118,7 +118,7 @@ sudo apt update && sudo apt install -y curl git caddy
 curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash -
 sudo apt install -y nodejs
 
-sudo git clone https://github.com/Slopi/SillyTavern-Themateka.git /opt/SillyTavern-Themateka
+sudo git clone https://github.com/sloppyvrush/SillyTavern-Themateka.git /opt/SillyTavern-Themateka
 cd /opt/SillyTavern-Themateka/server-and-bot
 cp .env.example .env
 nano .env

@@ -103,7 +103,7 @@ test('4. site/catalog.json валиден, содержит все 5 вариа�
     const cat = normalizeCatalog(rawCat, './');
     assert.equal(cat.schemaVersion, 1);
     assert.ok(cat.themes.length >= 10, 'В стартовом каталоге должно быть не менее 10 тем');
-    assert.ok(cat.authors.length >= 3, 'В каталоге должны быть профили Слопи и демо-авторов');
+    assert.ok(cat.authors.length >= 3, 'В каталоге должны быть профили Слоппи и демо-авторов');
 
     const potoskuem = cat.themes.filter(t => t.series?.id === 'potoskuem');
     assert.equal(potoskuem.length, 5, 'Серия «Русская тоска · Потоскуем» должна включать все 5 перекрасов');
@@ -474,7 +474,7 @@ test('11. Полное отсутствие упоминаний FPS / fpsRating
                 statusBanner: null,
                 submitDraft: {
                     title: 'Тестовая тема',
-                    authorName: '@Slopi',
+                    authorName: '@Sloppy',
                     authorUrl: '@sillysloppy',
                     styles: ['art'],
                     colors: ['dark'],
@@ -513,7 +513,7 @@ test('12. Ссылка на ТГ-канал креатора (ТГК), норм�
     const extBtn = renderCreatorChannelLinkHtml('https://boosty.to/creator');
     assert.ok(extBtn.includes('✈ Канал ↗'));
 
-    // Проверяем профиль Слопи в site/catalog.json и кнопки в рендере карточек, модалки, вкладки Авторы и живого превью конструктора
+    // Проверяем профиль Слоппи в site/catalog.json и кнопки в рендере карточек, модалки, вкладки Авторы и живого превью конструктора
     const cat = normalizeCatalog(JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8')), './');
     const slopi = cat.authors.find(a => a.id === 'slopi');
     assert.ok(slopi);

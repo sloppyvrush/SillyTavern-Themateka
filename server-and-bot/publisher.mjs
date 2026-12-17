@@ -124,7 +124,7 @@ export function mergeThemeIntoCatalog(
     entry.styles = ['art'];
   }
 
-  // Если Слопи нажала «✅ Одобрить + добавить категорию» — создаём безопасный slug, добавляем в catalog.categories[] и в theme.styles[]
+  // Если Слоппи нажала «✅ Одобрить + добавить категорию» — создаём безопасный slug, добавляем в catalog.categories[] и в theme.styles[]
   let addedCategory = null;
   const cleanSuggested = sanitizeSuggestedCategory(approvedCategoryLabel);
   if (cleanSuggested) {

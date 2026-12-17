@@ -1626,7 +1626,7 @@ export function createModerationBot(
 
     let pendingPrompt = adminPrompts.get(adminId);
 
-    // Поддержка прямого свайп-реплая Слопи на карточку #БАГ_РЕПОРТ без предварительного клика по кнопке
+    // Поддержка прямого свайп-реплая Слоппи на карточку #БАГ_РЕПОРТ без предварительного клика по кнопке
     if (!pendingPrompt && msg.reply_to_message) {
       const repliedText = String(msg.reply_to_message.text || msg.reply_to_message.caption || '');
       const bugMatch = repliedText.match(/#(b_[a-f0-9]{6,20})\b/);
@@ -2427,7 +2427,7 @@ export function createModerationBot(
       }
     }
 
-    // --- 0b. Кнопки Слопи для управления карточками #БАГ_РЕПОРТ ---
+    // --- 0b. Кнопки Слоппи для управления карточками #БАГ_РЕПОРТ ---
     if (data.startsWith('bugmod:')) {
       if (!isAdmin(userId)) {
         await tg.answerCallbackQuery({
@@ -2813,7 +2813,7 @@ export function createModerationBot(
       return;
     }
 
-    // --- 3. Кнопки карточки модерации админа (Слопи — ADMIN_TELEGRAM_ID) ---
+    // --- 3. Кнопки карточки модерации админа (Слоппи — ADMIN_TELEGRAM_ID) ---
     if (data.startsWith('mod:')) {
       if (!isAdmin(userId)) {
         await tg.answerCallbackQuery({
