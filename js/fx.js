@@ -223,7 +223,7 @@ function nightKicker() {
     const el = document.querySelector('[data-night-kicker]');
     if (!el) return;
     const h = new Date().getHours();
-    if (h >= 0 && h < 5) el.textContent = 'ты тоже не спишь? ночной архив открыт';
+    if (h >= 0 && h < 5) el.textContent = 'ты тоже не спишь? архив открыт';
     else if (h >= 5 && h < 11) el.textContent = 'доброе утро, архив только проснулся';
     else if (h >= 22) el.textContent = 'самое время для новой темы';
 }
@@ -469,7 +469,7 @@ function helper() {
 function consoleHello() {
     try {
         console.log(
-            '%c  /\\_/\\   ✦ Тематека\n ( ˘ᵕ˘ )  ночной архив тем SillyTavern\n  > 🫙 <   psst: тут спрятано 6 секретов',
+            '%c  /\\_/\\   ✦ Тематека\n ( ˘ᵕ˘ )  архив тем SillyTavern\n  > 🫙 <   psst: тут спрятано 6 секретов',
             'color:#f2a7bd;font:14px/1.5 monospace;'
         );
     } catch {
