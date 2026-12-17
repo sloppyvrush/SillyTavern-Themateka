@@ -101,13 +101,15 @@ export function createGalleryServer(config, { onTelegramWebhook = null } = {}) {
     return bucket.count <= limit;
   }
 
+  const isGithubOnlyMode =
+    config.storageMode === 'github' || config.storageMode === 'github_ssh';
+
   async function readCatalogMeta() {
     const cacheCatPath = path.join(dataRoot, 'catalog.cache.json');
     const siteCatPath = path.join(siteRoot, 'catalog.json');
-    const candidates =
-      config.storageMode === 'github'
-        ? [cacheCatPath, siteCatPath]
-        : [siteCatPath, cacheCatPath];
+    const candidates = isGithubOnlyMode
+      ? [cacheCatPath, siteCatPath]
+      : [siteCatPath, cacheCatPath];
 
     for (const catPath of candidates) {
       try {
@@ -364,7 +366,8 @@ export function createGalleryServer(config, { onTelegramWebhook = null } = {}) {
           storageMode: config.storageMode,
           telegramConfigured: Boolean(config.telegram?.token),
           githubConfigured: Boolean(
-            config.github?.token && config.github?.owner && config.github?.repo,
+            (config.github?.token && config.github?.owner && config.github?.repo) ||
+              (config.github?.deployKeyPath && fs.existsSync(config.github.deployKeyPath)),
           ),
           catalogVersion: meta.version,
           themeCount: meta.count,
@@ -412,7 +415,7 @@ export function createGalleryServer(config, { onTelegramWebhook = null } = {}) {
       const isCatalog = path.basename(targetPath).toLowerCase() === 'catalog.json';
       const hasVersionQuery = parsedUrl.searchParams.has('v');
 
-      if (isCatalog && config.storageMode === 'github') {
+      if (isCatalog && isGithubOnlyMode) {
         const cachedCatalogPath = path.join(dataRoot, 'catalog.cache.json');
         if (fs.existsSync(cachedCatalogPath)) {
           await serveStaticFile(req, res, cachedCatalogPath, {

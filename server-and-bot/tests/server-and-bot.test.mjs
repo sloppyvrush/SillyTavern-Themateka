@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
@@ -1096,6 +1097,238 @@ test('bot.mjs: главное меню по /start и поток баг-репо
     });
     const closedTicket = await bot.loadBugTicketFromDisk(bugId);
     assert.equal(closedTicket.status, 'closed');
+  } finally {
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});
+
+test('STORAGE_MODE=github_ssh: пуш через Git без PAT-токена от автора sloppyvrush <> сразу в main (site/...) и gh-pages (/ + .nojekyll), плюс админ-приветствие Слопи', async () => {
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'sttg-gitssh-'));
+  const bareRepo = path.join(tmpRoot, 'origin.git');
+  const seedWork = path.join(tmpRoot, 'seed-work');
+  const dataDir = path.join(tmpRoot, 'bot-data');
+
+  const gitEnv = {
+    ...process.env,
+    GIT_AUTHOR_NAME: 'sloppyvrush',
+    GIT_AUTHOR_EMAIL: '',
+    GIT_COMMITTER_NAME: 'sloppyvrush',
+    GIT_COMMITTER_EMAIL: '',
+  };
+
+  try {
+    // 1. Создаём настоящий bare-репозиторий с ветками main (site/...) и gh-pages (корень /)
+    execFileSync('git', ['init', '--bare', bareRepo], { env: gitEnv });
+    execFileSync('git', ['init', seedWork], { env: gitEnv });
+    execFileSync('git', ['-C', seedWork, 'remote', 'add', 'origin', bareRepo], { env: gitEnv });
+
+    const seedCat = {
+      schemaVersion: 1,
+      catalogVersion: '2026.12.17-1',
+      updatedAt: '2026-12-17T10:00:00Z',
+      title: 'Тематека · Themateka',
+      botUrl: 'https://t.me/SloppyHelper_bot',
+      authors: [{ id: 'slopi', name: 'Slopi', handle: '@Slopi', verified: true }],
+      themes: [{ id: 'potoskuem-red', slug: 'potoskuem-red', title: 'Русская тоска · Потоскуем' }],
+    };
+
+    execFileSync('git', ['-C', seedWork, 'checkout', '-b', 'main'], { env: gitEnv });
+    await fsp.mkdir(path.join(seedWork, 'site'), { recursive: true });
+    await fsp.writeFile(path.join(seedWork, 'site', 'index.html'), '<h1>Themateka</h1>', 'utf8');
+    await fsp.writeFile(
+      path.join(seedWork, 'site', 'catalog.json'),
+      JSON.stringify(seedCat, null, 2),
+      'utf8',
+    );
+    execFileSync('git', ['-C', seedWork, 'add', '-A'], { env: gitEnv });
+    execFileSync(
+      'git',
+      ['-C', seedWork, '-c', 'user.name=sloppyvrush', '-c', 'user.email=none', 'commit', '--author=sloppyvrush <>', '-m', 'init main'],
+      { env: gitEnv },
+    );
+    execFileSync('git', ['-C', seedWork, 'push', 'origin', 'HEAD:refs/heads/main'], { env: gitEnv });
+
+    execFileSync('git', ['-C', seedWork, 'checkout', '--orphan', 'gh-pages'], { env: gitEnv });
+    execFileSync('git', ['-C', seedWork, 'rm', '-rf', '.'], { env: gitEnv });
+    await fsp.writeFile(path.join(seedWork, '.nojekyll'), '', 'utf8');
+    await fsp.writeFile(path.join(seedWork, 'index.html'), '<h1>Themateka Pages</h1>', 'utf8');
+    await fsp.writeFile(path.join(seedWork, 'catalog.json'), JSON.stringify(seedCat, null, 2), 'utf8');
+    execFileSync('git', ['-C', seedWork, 'add', '-A'], { env: gitEnv });
+    execFileSync(
+      'git',
+      ['-C', seedWork, '-c', 'user.name=sloppyvrush', '-c', 'user.email=none', 'commit', '--author=sloppyvrush <>', '-m', 'init gh-pages'],
+      { env: gitEnv },
+    );
+    execFileSync('git', ['-C', seedWork, 'push', 'origin', 'HEAD:refs/heads/gh-pages'], { env: gitEnv });
+
+    // 2. Запускаем бота в режиме STORAGE_MODE=github_ssh БЕЗ GITHUB_TOKEN!
+    const ADMIN_ID = 700800900;
+    const CREATOR_ID = 100200300;
+    const cfg = loadConfig({
+      STORAGE_MODE: 'github_ssh',
+      GITHUB_REPO: 'sloppyvrush/SillyTavern-Themateka',
+      GITHUB_BRANCH: 'main',
+      GITHUB_PAGES_BRANCH: 'gh-pages',
+      GIT_REMOTE_URL: bareRepo,
+      DATA_DIR: dataDir,
+      SITE_DIR: path.join(tmpRoot, 'no-local-site'),
+      TELEGRAM_BOT_TOKEN: '555666:MOCK_SSH_BOT_TOKEN',
+      TELEGRAM_BOT_USERNAME: 'SloppyHelper_bot',
+      ADMIN_TELEGRAM_ID: String(ADMIN_ID),
+      GITHUB_TOKEN: '<REDACTED>',
+    });
+
+    const tgFiles = new Map();
+    const tgCalls = [];
+    async function mockSshBotFetch(urlStr, init = {}) {
+      if (urlStr.startsWith('https://api.telegram.org/bot')) {
+        const method = urlStr.split('/').pop();
+        let payload = null;
+        if (typeof init.body === 'string') payload = JSON.parse(init.body);
+        else if (init.body instanceof FormData) {
+          payload = {};
+          for (const [k, v] of init.body.entries()) {
+            payload[k] = typeof v === 'string' ? v : `[Blob:${v.name || 'blob'}]`;
+          }
+        }
+        tgCalls.push({ method, payload });
+        if (method === 'getFile') {
+          const buf = tgFiles.get(payload.file_id);
+          return new Response(
+            JSON.stringify({ ok: true, result: { file_id: payload.file_id, file_size: buf.length, file_path: payload.file_id } }),
+            { status: 200 },
+          );
+        }
+        return new Response(
+          JSON.stringify({ ok: true, result: method === 'sendMediaGroup' ? [{ message_id: 1 }] : { message_id: tgCalls.length } }),
+          { status: 200 },
+        );
+      }
+      if (urlStr.startsWith('https://api.telegram.org/file/bot')) {
+        return new Response(tgFiles.get(urlStr.split('/').pop()), { status: 200 });
+      }
+      throw new Error(`Unexpected HTTP fetch in github_ssh test: ${urlStr}`);
+    }
+
+    const pub = createPublisher(cfg);
+    const bot = createModerationBot(cfg, { publisher: pub, fetchImpl: mockSshBotFetch });
+
+    // Проверяем, что Слопи видит админ-баннер по /start
+    await bot.processUpdate({
+      update_id: 1,
+      message: {
+        message_id: 1,
+        from: { id: ADMIN_ID, username: 'sillysloppy', first_name: 'Sloppy' },
+        chat: { id: ADMIN_ID },
+        text: '/start',
+      },
+    });
+    assert.match(tgCalls.at(-1).payload.text, /Привет, Sloppy! Ты распознана как администратор/);
+
+    // Креатор отправляет тему, Слопи нажимает «Одобрить»
+    const packBuf = Buffer.from(
+      JSON.stringify({
+        packFormat: 'st-theme-gallery-pack/v1',
+        meta: {
+          title: 'Зимний трамвай',
+          author: { name: 'Tram', handle: '@winter_tram' },
+          styles: ['doomer', 'art'],
+          colors: ['amber', 'dark'],
+          features: { animated: false, minimalism: false },
+        },
+        stTheme: {
+          name: 'Зимний трамвай',
+          chat_tint_color: '#1b1612',
+          main_text_color: '#efe6d8',
+          custom_css: '#chat { background: #1b1612; }',
+        },
+        previews: { desktop: TINY_PNG_DATA_URL },
+      }),
+      'utf8',
+    );
+    tgFiles.set('ssh_pack_1', packBuf);
+
+    await bot.processUpdate({
+      update_id: 2,
+      message: {
+        message_id: 2,
+        from: { id: CREATOR_ID, username: 'winter_tram', first_name: 'Tram' },
+        chat: { id: CREATOR_ID },
+        document: { file_id: 'ssh_pack_1', file_name: 'theme-pack.json' },
+      },
+    });
+
+    const card = tgCalls.find(
+      (c) =>
+        c.method === 'sendMessage' &&
+        String(c.payload.chat_id) === String(ADMIN_ID) &&
+        c.payload.reply_markup?.inline_keyboard?.[0]?.[0]?.callback_data?.startsWith('mod:approve:'),
+    );
+    const subId = card.payload.reply_markup.inline_keyboard[0][0].callback_data.split(':')[2];
+
+    await bot.processUpdate({
+      update_id: 3,
+      callback_query: {
+        id: 'cb_ssh_approve',
+        from: { id: ADMIN_ID, username: 'sillysloppy' },
+        data: `mod:approve:${subId}`,
+        message: { message_id: 10, chat: { id: ADMIN_ID } },
+      },
+    });
+
+    // 3. Проверяем коммит в ветке main (site/...) и ветке gh-pages (корень / + .nojekyll)
+    const mainAuthor = execFileSync(
+      'git',
+      ['--git-dir', bareRepo, 'log', 'main', '-1', '--format=%an <%ae>|%cn <%ce>'],
+      { encoding: 'utf8' },
+    ).trim();
+    assert.equal(mainAuthor, 'sloppyvrush <>|sloppyvrush <>');
+
+    const pagesAuthor = execFileSync(
+      'git',
+      ['--git-dir', bareRepo, 'log', 'gh-pages', '-1', '--format=%an <%ae>|%cn <%ce>'],
+      { encoding: 'utf8' },
+    ).trim();
+    assert.equal(pagesAuthor, 'sloppyvrush <>|sloppyvrush <>');
+
+    const mainCat = JSON.parse(
+      execFileSync('git', ['--git-dir', bareRepo, 'show', 'main:site/catalog.json'], {
+        encoding: 'utf8',
+      }),
+    );
+    assert.equal(mainCat.themes.length, 2);
+    assert.equal(mainCat.themes[0].slug, 'zimniy-tramvay');
+
+    const mainThemeJson = JSON.parse(
+      execFileSync(
+        'git',
+        ['--git-dir', bareRepo, 'show', 'main:site/themes/zimniy-tramvay/theme.json'],
+        { encoding: 'utf8' },
+      ),
+    );
+    assert.equal(mainThemeJson.name, 'Зимний трамвай');
+
+    const pagesCat = JSON.parse(
+      execFileSync('git', ['--git-dir', bareRepo, 'show', 'gh-pages:catalog.json'], {
+        encoding: 'utf8',
+      }),
+    );
+    assert.equal(pagesCat.themes.length, 2);
+    assert.equal(pagesCat.themes[0].slug, 'zimniy-tramvay');
+
+    const pagesThemeJson = JSON.parse(
+      execFileSync(
+        'git',
+        ['--git-dir', bareRepo, 'show', 'gh-pages:themes/zimniy-tramvay/theme.json'],
+        { encoding: 'utf8' },
+      ),
+    );
+    assert.equal(pagesThemeJson.name, 'Зимний трамвай');
+
+    const pagesIndex = execFileSync('git', ['--git-dir', bareRepo, 'show', 'gh-pages:index.html'], {
+      encoding: 'utf8',
+    });
+    assert.match(pagesIndex, /Themateka Pages/);
   } finally {
     await fsp.rm(tmpRoot, { recursive: true, force: true });
   }

@@ -1,3 +1,11 @@
+import { execFile } from 'node:child_process';
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
+
 /**
  * Клиент GitHub Git Data REST API для публикации новой темы и обновлённого `catalog.json`
  * ОДНИМ атомарным коммитом (без добавления чужих авторов в контрибьюторы репозитория!).
@@ -192,5 +200,258 @@ export class GitHubMirrorClient {
     }
 
     throw new Error('Не удалось обновить ветку GitHub после повторной попытки');
+  }
+}
+
+/**
+ * Беспарольный клиент публикации через Git + изолированный SSH Deploy Key репозитория
+ * (БЕЗ PAT-токенов аккаунта!). Атомарно обновляет `main` (`site/...`) и ветку GitHub Pages
+ * `gh-pages` (`/` + `.nojekyll`) строго от автора `sloppyvrush <>`.
+ */
+export class GitSshDeployClient {
+  constructor(githubConfig) {
+    let owner = String(githubConfig.owner || '').trim();
+    let repo = String(githubConfig.repo || '')
+      .trim()
+      .replace(/^https?:\/\/github\.com\//i, '')
+      .replace(/\.git$/i, '')
+      .replace(/^\/+|\/+$/g, '');
+    if (repo.includes('/')) {
+      const parts = repo.split('/').filter(Boolean);
+      if (parts.length >= 2) {
+        if (!owner) owner = parts[0];
+        repo = parts[1];
+      }
+    }
+    this.owner = owner;
+    this.repo = repo;
+    this.branch = githubConfig.branch || 'main';
+    this.pagesBranch =
+      githubConfig.pagesBranch !== undefined ? String(githubConfig.pagesBranch).trim() : 'gh-pages';
+    this.sitePrefix = githubConfig.sitePrefix
+      ? `${githubConfig.sitePrefix.replace(/^\/+|\/+$/g, '')}/`
+      : '';
+    this.deployKeyPath = String(githubConfig.deployKeyPath || '').trim();
+    this.knownHostsPath = String(githubConfig.knownHostsPath || '').trim();
+    this.remoteUrl =
+      String(githubConfig.remoteUrl || '').trim() ||
+      (this.owner && this.repo ? `git@github.com:${this.owner}/${this.repo}.git` : '');
+    this.workDir = path.resolve(githubConfig.workDir || './data/git-mirror');
+  }
+
+  ensureConfigured() {
+    if (!this.remoteUrl) {
+      throw new Error('Git SSH деплой не настроен: укажите GITHUB_REPO (owner/repo) или GIT_REMOTE_URL');
+    }
+    if (this.remoteUrl.startsWith('git@') && !this.deployKeyPath) {
+      throw new Error('Git SSH деплой не настроен: укажите GIT_DEPLOY_KEY_PATH в .env');
+    }
+    if (this.deployKeyPath && /["'\r\n]/.test(this.deployKeyPath)) {
+      throw new Error('Некорректный путь GIT_DEPLOY_KEY_PATH');
+    }
+  }
+
+  buildGitEnv() {
+    const env = {
+      ...process.env,
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_AUTHOR_NAME: 'sloppyvrush',
+      GIT_AUTHOR_EMAIL: '',
+      GIT_COMMITTER_NAME: 'sloppyvrush',
+      GIT_COMMITTER_EMAIL: '',
+    };
+    if (this.deployKeyPath) {
+      const khOpt =
+        this.knownHostsPath && !/["'\r\n]/.test(this.knownHostsPath)
+          ? ` -o UserKnownHostsFile="${this.knownHostsPath}"`
+          : '';
+      env.GIT_SSH_COMMAND = `ssh -i "${this.deployKeyPath}" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=accept-new${khOpt}`;
+    }
+    return env;
+  }
+
+  async git(args, { cwd = this.workDir } = {}) {
+    const { stdout } = await execFileAsync('git', args, {
+      cwd,
+      env: this.buildGitEnv(),
+      maxBuffer: 32 * 1024 * 1024,
+    });
+    return stdout;
+  }
+
+  repoPath(relSitePath) {
+    return `${this.sitePrefix}${String(relSitePath).replace(/^\/+/, '')}`;
+  }
+
+  async ensureRepoInitialized() {
+    this.ensureConfigured();
+    await fsp.mkdir(this.workDir, { recursive: true });
+    const gitDir = path.join(this.workDir, '.git');
+    if (!fs.existsSync(gitDir)) {
+      await this.git(['init']);
+      await this.git(['remote', 'add', 'origin', this.remoteUrl]);
+    } else {
+      await this.git(['remote', 'set-url', 'origin', this.remoteUrl]);
+    }
+  }
+
+  async fetchRemoteCatalog() {
+    await this.ensureRepoInitialized();
+    try {
+      await this.git(['fetch', '--depth=1', 'origin', this.branch]);
+    } catch {
+      return null;
+    }
+    const targetRef = `FETCH_HEAD:${this.repoPath('catalog.json')}`;
+    try {
+      const raw = await this.git(['show', targetRef]);
+      return JSON.parse(String(raw).replace(/^\uFEFF/, ''));
+    } catch {
+      return null;
+    }
+  }
+
+  async writeSafeFileInWorkDir(relPathInRepo, buffer) {
+    const cleanRel = String(relPathInRepo).replace(/^\/+/, '');
+    const dest = path.resolve(this.workDir, cleanRel);
+    const root = path.resolve(this.workDir);
+    if (dest !== root && !dest.startsWith(root + path.sep)) {
+      throw new Error(`Блокирована запись вне git-mirror: ${cleanRel}`);
+    }
+    await fsp.mkdir(path.dirname(dest), { recursive: true });
+    const buf = Buffer.isBuffer(buffer) ? buffer : Buffer.from(String(buffer), 'utf8');
+    await fsp.writeFile(dest, buf);
+  }
+
+  async snapshotSubdirToMemory(subDirPath) {
+    const out = [];
+    if (!fs.existsSync(subDirPath)) return out;
+    async function walk(cur, prefix = '') {
+      const entries = await fsp.readdir(cur, { withFileTypes: true });
+      for (const ent of entries) {
+        const abs = path.join(cur, ent.name);
+        const rel = prefix ? `${prefix}/${ent.name}` : ent.name;
+        if (ent.isDirectory()) {
+          await walk(abs, rel);
+        } else {
+          out.push({ relPath: rel, buffer: await fsp.readFile(abs) });
+        }
+      }
+    }
+    await walk(subDirPath);
+    return out;
+  }
+
+  async clearWorkingTreeExceptGit() {
+    const entries = await fsp.readdir(this.workDir, { withFileTypes: true });
+    for (const ent of entries) {
+      if (ent.name === '.git') continue;
+      await fsp.rm(path.join(this.workDir, ent.name), { recursive: true, force: true });
+    }
+  }
+
+  async commitSiteFilesAtomically(filesToCommit, commitMessage) {
+    await this.ensureRepoInitialized();
+
+    // 1. Ветка main (файлы в site/themes/<slug>/* и site/catalog.json)
+    let hasRemoteMain = true;
+    try {
+      await this.git(['fetch', '--depth=1', 'origin', this.branch]);
+    } catch {
+      hasRemoteMain = false;
+    }
+
+    if (hasRemoteMain) {
+      await this.git(['checkout', '-f', '-B', this.branch, 'FETCH_HEAD']);
+      await this.git(['reset', '--hard', 'FETCH_HEAD']);
+      await this.git(['clean', '-fd']);
+    } else {
+      await this.git(['checkout', '--orphan', this.branch]);
+      await this.git(['rm', '-rf', '--ignore-unmatch', '.']);
+      await this.clearWorkingTreeExceptGit();
+    }
+
+    for (const item of filesToCommit) {
+      await this.writeSafeFileInWorkDir(this.repoPath(item.relSitePath), item.buffer);
+    }
+
+    await this.git(['add', '-A']);
+    const mainStatus = (await this.git(['status', '--porcelain'])).trim();
+    if (mainStatus) {
+      await this.git([
+        '-c',
+        'user.name=sloppyvrush',
+        '-c',
+        'user.email=none',
+        'commit',
+        '--author=sloppyvrush <>',
+        '-m',
+        commitMessage,
+      ]);
+      await this.git(['push', 'origin', `HEAD:refs/heads/${this.branch}`]);
+    }
+    const mainSha = (await this.git(['rev-parse', 'HEAD'])).trim();
+
+    // Делаем снимок папки site/ на случай, если ветки gh-pages на origin ещё не было
+    const siteSubdirPath = this.sitePrefix
+      ? path.join(this.workDir, this.sitePrefix.replace(/\/+$/, ''))
+      : this.workDir;
+    let seedSiteFiles = [];
+
+    // 2. Ветка gh-pages (содержимое site/ прямо в корне / + .nojekyll для GitHub Pages!)
+    let pagesSha = null;
+    if (this.pagesBranch && this.pagesBranch !== this.branch) {
+      let hasRemotePages = true;
+      try {
+        await this.git(['fetch', '--depth=1', 'origin', this.pagesBranch]);
+      } catch {
+        hasRemotePages = false;
+      }
+
+      if (hasRemotePages) {
+        await this.git(['checkout', '-f', '-B', this.pagesBranch, 'FETCH_HEAD']);
+        await this.git(['reset', '--hard', 'FETCH_HEAD']);
+        await this.git(['clean', '-fd']);
+      } else {
+        seedSiteFiles = await this.snapshotSubdirToMemory(siteSubdirPath);
+        await this.git(['checkout', '--orphan', this.pagesBranch]);
+        await this.git(['rm', '-rf', '--ignore-unmatch', '.']);
+        await this.clearWorkingTreeExceptGit();
+        for (const seed of seedSiteFiles) {
+          await this.writeSafeFileInWorkDir(seed.relPath, seed.buffer);
+        }
+      }
+
+      await this.writeSafeFileInWorkDir('.nojekyll', Buffer.from('', 'utf8'));
+      for (const item of filesToCommit) {
+        await this.writeSafeFileInWorkDir(item.relSitePath, item.buffer);
+      }
+
+      await this.git(['add', '-A']);
+      const pagesStatus = (await this.git(['status', '--porcelain'])).trim();
+      if (pagesStatus) {
+        await this.git([
+          '-c',
+          'user.name=sloppyvrush',
+          '-c',
+          'user.email=none',
+          'commit',
+          '--author=sloppyvrush <>',
+          '-m',
+          commitMessage,
+        ]);
+        await this.git(['push', 'origin', `HEAD:refs/heads/${this.pagesBranch}`]);
+      }
+      pagesSha = (await this.git(['rev-parse', 'HEAD'])).trim();
+    }
+
+    return {
+      commitSha: mainSha,
+      pagesCommitSha: pagesSha,
+      htmlUrl:
+        this.owner && this.repo
+          ? `https://github.com/${this.owner}/${this.repo}/commit/${mainSha}`
+          : mainSha,
+    };
   }
 }

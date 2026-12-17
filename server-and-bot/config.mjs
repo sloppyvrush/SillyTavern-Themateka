@@ -8,7 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
  * Читает .env файл в формате KEY=VALUE без сторонних зависимостей.
  * Не перезаписывает переменные, уже переданные через окружение процесса.
  */
-export function loadDotEnv(envPath = path.join(__dirname, '.env')) {
+export function loadDotEnv(envPath = path.join(__dirname, '.env'), { applyToProcessEnv = false } = {}) {
   if (!fs.existsSync(envPath)) return {};
   let raw;
   try {
@@ -36,7 +36,7 @@ export function loadDotEnv(envPath = path.join(__dirname, '.env')) {
     }
 
     parsed[key] = value;
-    if (process.env[key] === undefined) {
+    if (applyToProcessEnv && process.env[key] === undefined) {
       process.env[key] = value;
     }
   }
@@ -89,16 +89,19 @@ export function parseGitHubRepoSpec(rawOwner, rawRepo) {
  * Собирает проверенный объект конфигурации сервиса.
  */
 export function loadConfig(overrides = {}) {
-  const resolvedEnvPath = overrides.envPath
+  const hasCustomEnvPath = Boolean(overrides.envPath);
+  const resolvedEnvPath = hasCustomEnvPath
     ? path.resolve(String(overrides.envPath))
     : path.join(__dirname, '.env');
-  loadDotEnv(resolvedEnvPath);
-  const env = { ...process.env, ...overrides };
+  const dotEnvVars = loadDotEnv(resolvedEnvPath, { applyToProcessEnv: false });
+  const env = hasCustomEnvPath
+    ? { ...process.env, ...dotEnvVars, ...overrides }
+    : { ...dotEnvVars, ...process.env, ...overrides };
 
   const storageMode = String(env.STORAGE_MODE || 'vps').trim().toLowerCase();
-  if (!['vps', 'github', 'vps+github'].includes(storageMode)) {
+  if (!['vps', 'github', 'github_ssh', 'vps+github'].includes(storageMode)) {
     throw new Error(
-      `Некорректный STORAGE_MODE="${storageMode}". Допустимые значения: vps | github | vps+github`,
+      `Некорректный STORAGE_MODE="${storageMode}". Допустимые значения: vps | github | github_ssh | vps+github`,
     );
   }
 
@@ -146,13 +149,26 @@ export function loadConfig(overrides = {}) {
   const port = toInt(env.PORT, 8787);
   const ghSpec = parseGitHubRepoSpec(env.GITHUB_OWNER, env.GITHUB_REPO);
 
+  const isGithubOnly = storageMode === 'github' || storageMode === 'github_ssh';
   const defaultPublicBaseUrl =
-    storageMode === 'github' && ghSpec.owner && ghSpec.repo
+    isGithubOnly && ghSpec.owner && ghSpec.repo
       ? `https://${ghSpec.owner.toLowerCase()}.github.io/${ghSpec.repo}`
       : `http://127.0.0.1:${port}`;
 
   const rawPublicBase = isPlaceholder(env.PUBLIC_BASE_URL) ? '' : String(env.PUBLIC_BASE_URL).trim();
   const publicBaseUrl = (rawPublicBase || defaultPublicBaseUrl).replace(/\/+$/, '');
+
+  const deployKeyPath = isPlaceholder(env.GIT_DEPLOY_KEY_PATH)
+    ? ''
+    : path.resolve(__dirname, String(env.GIT_DEPLOY_KEY_PATH).trim());
+  const knownHostsPath = isPlaceholder(env.GIT_KNOWN_HOSTS_PATH)
+    ? ''
+    : path.resolve(__dirname, String(env.GIT_KNOWN_HOSTS_PATH).trim());
+  const defaultRemoteUrl =
+    ghSpec.owner && ghSpec.repo ? `git@github.com:${ghSpec.owner}/${ghSpec.repo}.git` : '';
+  const gitRemoteUrl = isPlaceholder(env.GIT_REMOTE_URL)
+    ? defaultRemoteUrl
+    : String(env.GIT_REMOTE_URL).trim();
 
   return {
     rootDir: __dirname,
@@ -180,9 +196,14 @@ export function loadConfig(overrides = {}) {
       repo: ghSpec.repo,
       fullName: ghSpec.fullName,
       branch: String(env.GITHUB_BRANCH || 'main').trim(),
+      pagesBranch: String(env.GITHUB_PAGES_BRANCH ?? 'gh-pages').trim(),
       sitePrefix: String(env.GITHUB_SITE_PREFIX ?? 'site')
         .trim()
         .replace(/^\/+|\/+$/g, ''),
+      deployKeyPath,
+      knownHostsPath,
+      remoteUrl: gitRemoteUrl,
+      workDir: path.join(dataDir, 'git-mirror'),
     },
     limits: {
       maxThemeJsonBytes: toInt(env.MAX_THEME_JSON_BYTES, 5 * 1024 * 1024),

@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -278,6 +279,7 @@ export function createModerationBot(
 
   const submissionsDir = path.join(config.dataDir, 'submissions');
   const bugsDir = path.join(config.dataDir, 'bugs');
+  const runtimeAdminFile = path.join(config.dataDir, 'admin.json');
   const drafts = new Map(); // userId -> theme draft state
   const bugDrafts = new Map(); // userId -> bug report draft state
   const adminPrompts = new Map(); // adminUserId -> { action: 'revise' | 'reject' | 'bug_reply', subId?, bugId?, cardChatId, cardMessageId }
@@ -285,8 +287,28 @@ export function createModerationBot(
   let pollingAbort = null;
   let lastUpdateId = 0;
 
+  let runtimeAdminIds = [];
+  try {
+    if (fs.existsSync(runtimeAdminFile)) {
+      const parsed = JSON.parse(fs.readFileSync(runtimeAdminFile, 'utf8'));
+      if (Array.isArray(parsed?.adminIds)) {
+        runtimeAdminIds = parsed.adminIds.map((x) => String(x).trim()).filter((x) => /^\d+$/.test(x));
+      }
+    }
+  } catch {
+    runtimeAdminIds = [];
+  }
+
+  function getAllAdminIds() {
+    return [...new Set([...(config.telegram.adminIds || []), ...runtimeAdminIds])];
+  }
+
+  function getPrimaryAdminId() {
+    return config.telegram.primaryAdminId || runtimeAdminIds[0] || '';
+  }
+
   function isAdmin(userId) {
-    return config.telegram.adminIds.includes(String(userId));
+    return getAllAdminIds().includes(String(userId));
   }
 
   function createEmptyDraft(fromUser, seedMeta = null) {
@@ -517,7 +539,7 @@ export function createModerationBot(
   }
 
   async function dispatchBugReportToAdmin(ticket, attachments = []) {
-    const adminId = config.telegram.primaryAdminId;
+    const adminId = getPrimaryAdminId();
     if (!adminId) {
       console.warn(
         `[bot] ADMIN_TELEGRAM_ID не задан — баг-репорт #${ticket.bugId} сохранён в ${bugsDir}, но карточка не отправлена`,
@@ -613,7 +635,7 @@ export function createModerationBot(
         await tg.sendMessage({ chatId, text: 'Напиши текстовое сообщение для дополнения тикета.' });
         return true;
       }
-      const adminId = config.telegram.primaryAdminId;
+      const adminId = getPrimaryAdminId();
       if (adminId) {
         const handlePart = msg.from.username ? `@${escapeHtml(msg.from.username)}` : `ID ${escapeHtml(userId)}`;
         await tg.sendMessage({
@@ -791,7 +813,7 @@ export function createModerationBot(
   }
 
   async function dispatchToAdminModeration(record, assets) {
-    const adminId = config.telegram.primaryAdminId;
+    const adminId = getPrimaryAdminId();
     if (!adminId) {
       console.warn(
         `[bot] ADMIN_TELEGRAM_ID не задан — заявка #${record.subId} сохранена в ${submissionsDir}, но карточка не отправлена`,
@@ -987,9 +1009,9 @@ export function createModerationBot(
       .sendMessage({
         chatId: ticket.reporter.chatId,
         text:
-          `💌 <b>Ответ по твоему репорту <code>#${escapeHtml(ticket.bugId)}</code></b> (${escapeHtml(ticket.projectLabel)}):\n\n` +
+          `🦊 <b>Помощница Sloppy — ответ по репорту <code>#${escapeHtml(ticket.bugId)}</code></b> (${escapeHtml(ticket.projectLabel)}):\n\n` +
           `«${escapeHtml(replyText)}»\n\n` +
-          '<i>Сообщение доставлено через бота-помощника Sloppy. Если нужно ответить по этому тикету — нажми кнопку ниже:</i>',
+          '<i>Если нужно уточнить детали по этому тикету — нажми кнопку ниже:</i>',
         replyMarkup: {
           inline_keyboard: [
             [
@@ -1321,10 +1343,14 @@ export function createModerationBot(
     }
 
     if (text === '/start' || text === '/help') {
+      const adminBanner = isAdmin(userId)
+        ? '👑 <b>Привет, Sloppy! Ты распознана как администратор «Тематека · Themateka».</b>\n\n'
+        : '';
       await tg.sendMessage({
         chatId,
         text:
-          '✨ <b>Привет! Это бот-помощник Sloppy и витрины «Тематека · Themateka» для SillyTavern.</b>\n\n' +
+          adminBanner +
+          '🦊 <b>Привет! Я Помощница Sloppy — фамильяр витрины «Тематека · Themateka» для SillyTavern.</b>\n\n' +
           'Выбери нужное действие на кнопках ниже:\n' +
           '• 🎨 /submit — предложить свою тему в <b>Тематеку</b> (готовым <code>theme-pack.json</code> / <code>.zip</code> или по шагам)\n' +
           '• 🐞 /bug — отправить баг-репорт или фидбек по расширениям и темам Sloppy\n' +
@@ -1332,6 +1358,33 @@ export function createModerationBot(
           '• ✖️ /cancel — отменить текущее действие\n' +
           '• 🆔 /whoami — показать твой Telegram ID',
         replyMarkup: buildMainMenuKeyboard(config),
+      });
+      return;
+    }
+
+    if (text === '/claim_admin') {
+      if (isAdmin(userId)) {
+        await tg.sendMessage({
+          chatId,
+          text: '👑 Ты уже распознана как администратор бота модерации и баг-репортов!',
+        });
+        return;
+      }
+      if (getAllAdminIds().length === 0) {
+        runtimeAdminIds = [userId];
+        await writeFileAtomic(
+          runtimeAdminFile,
+          `${JSON.stringify({ adminIds: runtimeAdminIds, claimedAt: new Date().toISOString() }, null, 2)}\n`,
+        );
+        await tg.sendMessage({
+          chatId,
+          text: '👑 <b>Администратор привязан!</b> Теперь все заявки тем и карточки <code>#БАГ_РЕПОРТ</code> приходят сюда.',
+        });
+        return;
+      }
+      await tg.sendMessage({
+        chatId,
+        text: '⛔ Администратор бота уже настроен.',
       });
       return;
     }

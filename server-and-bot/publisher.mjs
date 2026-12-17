@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { GitHubMirrorClient } from './github-mirror.mjs';
+import { GitHubMirrorClient, GitSshDeployClient } from './github-mirror.mjs';
 import { isValidSlug } from './security.mjs';
 
 /**
@@ -141,10 +141,17 @@ export function createPublisher(
   { onCatalogUpdated = () => {}, githubClient = null, fetchImpl = globalThis.fetch } = {},
 ) {
   const withPublishLock = createMutex();
+  const isGitMode = ['github', 'github_ssh', 'vps+github'].includes(config.storageMode);
+  const useSshDeploy =
+    config.storageMode === 'github_ssh' ||
+    (isGitMode && !config.github?.token && Boolean(config.github?.deployKeyPath));
+
   const gh =
     githubClient ||
-    (config.storageMode.includes('github')
-      ? new GitHubMirrorClient(config.github, { fetchImpl })
+    (isGitMode
+      ? useSshDeploy
+        ? new GitSshDeployClient(config.github)
+        : new GitHubMirrorClient(config.github, { fetchImpl })
       : null);
 
   const catalogCachePath = path.join(config.dataDir, 'catalog.cache.json');
@@ -189,7 +196,7 @@ export function createPublisher(
       }
 
       const writeToVps = config.storageMode === 'vps' || config.storageMode === 'vps+github';
-      const writeToGithub = config.storageMode === 'github' || config.storageMode === 'vps+github';
+      const writeToGithub = ['github', 'github_ssh', 'vps+github'].includes(config.storageMode);
 
       // Подготавливаем относительные пути и буферы всех файлов темы
       const assetFiles = [];
