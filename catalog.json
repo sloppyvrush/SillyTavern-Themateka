@@ -1,0 +1,840 @@
+{
+  "schemaVersion": 1,
+  "catalogVersion": "2026.12.17-1",
+  "updatedAt": "2026-12-17T15:50:00Z",
+  "title": "Тематека · Themateka — Витрина тем SillyTavern",
+  "botUrl": "https://t.me/SloppyHelper_bot",
+  "repoUrl": "https://github.com/sloppyvrush/SillyTavern-Themateka",
+  "authors": [
+    {
+      "id": "slopi",
+      "name": "Slopi",
+      "handle": "@Slopi",
+      "verified": true,
+      "role": "Создатель витрины · Авторские темы",
+      "bio": "Атмосферные сюжетные миры для SillyTavern: серия «Русская тоска · Потоскуем», «Куранты», «Ведьмин час», «Петербург-96» и «Снежный шар».",
+      "url": "https://t.me/sillysloppy",
+      "accentColor": "#eb5e91",
+      "avatar": ""
+    },
+    {
+      "id": "mira-ui",
+      "name": "Mira · Paper UI",
+      "handle": "@mira_ui",
+      "verified": false,
+      "isDemo": true,
+      "role": "Демо гостевого автора",
+      "bio": "Демонстрационный профиль стороннего креатора: светлые бумажные и минималистичные темы без анимаций для проверки фильтров витрины.",
+      "url": "",
+      "accentColor": "#d68a59",
+      "avatar": ""
+    },
+    {
+      "id": "kuro-craft",
+      "name": "Kuro · Zen Themes",
+      "handle": "@kuro_craft",
+      "verified": false,
+      "isDemo": true,
+      "role": "Демо гостевого автора",
+      "bio": "Демонстрационный профиль стороннего креатора: ультралёгкие тёмные темы с акцентом на читаемость и 160+ FPS.",
+      "url": "",
+      "accentColor": "#58b982",
+      "avatar": ""
+    }
+  ],
+  "themes": [
+    {
+      "id": "potoskuem-red",
+      "slug": "potoskuem-red",
+      "stThemeName": "Русская тоска · Потоскуем",
+      "title": "Русская тоска · Потоскуем",
+      "description": "Панельки в сумерках, тёплые окна, магнитофонная REC-индикация стриминга, сворачиваемая верхняя панель и фирменная заставка с живыми окнами.",
+      "version": "1.0.0",
+      "publishedAt": "2026-12-16T20:15:00Z",
+      "isNew": true,
+      "author": {
+        "id": "slopi",
+        "name": "Slopi",
+        "handle": "@Slopi",
+        "url": "https://t.me/sillysloppy",
+        "verified": true
+      },
+      "series": {
+        "id": "potoskuem",
+        "title": "Русская тоска · Потоскуем",
+        "variantLabel": "Красный",
+        "variantColor": "#c93b3b",
+        "order": 1
+      },
+      "styles": [
+        "doomer",
+        "art",
+        "custom-layout"
+      ],
+      "colors": [
+        "red",
+        "dark"
+      ],
+      "palette": [
+        "#140c0e",
+        "#261417",
+        "#c93b3b",
+        "#e38878",
+        "#dfd4c8"
+      ],
+      "tags": [
+        "панельки",
+        "пост-панк",
+        "зима",
+        "заставка",
+        "хит Слопи"
+      ],
+      "features": {
+        "animated": true,
+        "minimalism": false,
+        "hasSplash": true,
+        "hasMobile": true,
+        "fpsRating": "160+ FPS"
+      },
+      "capabilities": {
+        "collapsibleTopBar": {
+          "enabled": true,
+          "label": "[· v ·]"
+        },
+        "loadingSplash": {
+          "enabled": true,
+          "title": "ПОТОСКУЕМ?",
+          "subtitle": "Русская тоска · Красный",
+          "accentColor": "#c93b3b",
+          "localVariant": "red"
+        },
+        "customCssSpoiler": true,
+        "editScrollLock": true,
+        "pairedWallpapers": {
+          "enabled": true,
+          "desktopName": "Потоскуем · Красный.jpg",
+          "mobileName": "Потоскуем · Красный (телефон).jpg"
+        }
+      },
+      "files": {
+        "themeJson": "themes/potoskuem-red/theme.json",
+        "previewDesktop": "themes/potoskuem-red/preview-desktop.jpg",
+        "previewMobile": "themes/potoskuem-red/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/potoskuem-red/bg-desktop.jpg",
+        "wallpaperMobile": "themes/potoskuem-red/bg-mobile.jpg",
+        "sizeBytes": 1293295
+      }
+    },
+    {
+      "id": "potoskuem-lamp",
+      "slug": "potoskuem-lamp",
+      "stThemeName": "Русская тоска · Потоскуем (Лампа)",
+      "title": "Русская тоска · Потоскуем (Лампа)",
+      "description": "Тёплый янтарный свет кухонной лампы сквозь зимний двор, мягкое медовое свечение дока, кассетная дорожка и ламповая заставка.",
+      "version": "1.0.0",
+      "publishedAt": "2026-12-16T20:14:00Z",
+      "isNew": true,
+      "author": {
+        "id": "slopi",
+        "name": "Slopi",
+        "handle": "@Slopi",
+        "url": "https://t.me/sillysloppy",
+        "verified": true
+      },
+      "series": {
+        "id": "potoskuem",
+        "title": "Русская тоска · Потоскуем",
+        "variantLabel": "Лампа",
+        "variantColor": "#de923a",
+        "order": 2
+      },
+      "styles": [
+        "doomer",
+        "art",
+        "custom-layout"
+      ],
+      "colors": [
+        "amber",
+        "dark"
+      ],
+      "palette": [
+        "#16110c",
+        "#2b1f14",
+        "#de923a",
+        "#f2c47e",
+        "#eadfce"
+      ],
+      "tags": [
+        "лампа",
+        "янтарный",
+        "уют",
+        "панельки",
+        "заставка"
+      ],
+      "features": {
+        "animated": true,
+        "minimalism": false,
+        "hasSplash": true,
+        "hasMobile": true,
+        "fpsRating": "160+ FPS"
+      },
+      "capabilities": {
+        "collapsibleTopBar": {
+          "enabled": true,
+          "label": "[· v ·]"
+        },
+        "loadingSplash": {
+          "enabled": true,
+          "title": "ПОТОСКУЕМ?",
+          "subtitle": "Русская тоска · Лампа",
+          "accentColor": "#de923a",
+          "localVariant": "lamp"
+        },
+        "customCssSpoiler": true,
+        "editScrollLock": true,
+        "pairedWallpapers": {
+          "enabled": true,
+          "desktopName": "Потоскуем · Лампа.jpg",
+          "mobileName": "Потоскуем · Лампа (телефон).jpg"
+        }
+      },
+      "files": {
+        "themeJson": "themes/potoskuem-lamp/theme.json",
+        "previewDesktop": "themes/potoskuem-lamp/preview-desktop.jpg",
+        "previewMobile": "themes/potoskuem-lamp/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/potoskuem-lamp/bg-desktop.jpg",
+        "wallpaperMobile": "themes/potoskuem-lamp/bg-mobile.jpg",
+        "sizeBytes": 1330399
+      }
+    },
+    {
+      "id": "potoskuem-blue",
+      "slug": "potoskuem-blue",
+      "stThemeName": "Русская тоска · Потоскуем (Голубой)",
+      "title": "Русская тоска · Потоскуем (Голубой)",
+      "description": "Морозные синие сумерки спального района, луна и звёзды на кнопке отправки, холодный телевизионный отсвет в окнах.",
+      "version": "1.0.0",
+      "publishedAt": "2026-12-16T20:13:00Z",
+      "isNew": true,
+      "author": {
+        "id": "slopi",
+        "name": "Slopi",
+        "handle": "@Slopi",
+        "url": "https://t.me/sillysloppy",
+        "verified": true
+      },
+      "series": {
+        "id": "potoskuem",
+        "title": "Русская тоска · Потоскуем",
+        "variantLabel": "Голубой",
+        "variantColor": "#4f8fd1",
+        "order": 3
+      },
+      "styles": [
+        "doomer",
+        "art",
+        "custom-layout"
+      ],
+      "colors": [
+        "blue",
+        "dark"
+      ],
+      "palette": [
+        "#0c121a",
+        "#162334",
+        "#4f8fd1",
+        "#96c3f0",
+        "#dce6f2"
+      ],
+      "tags": [
+        "сумерки",
+        "голубой",
+        "мороз",
+        "панельки",
+        "заставка"
+      ],
+      "features": {
+        "animated": true,
+        "minimalism": false,
+        "hasSplash": true,
+        "hasMobile": true,
+        "fpsRating": "160+ FPS"
+      },
+      "capabilities": {
+        "collapsibleTopBar": {
+          "enabled": true,
+          "label": "[· v ·]"
+        },
+        "loadingSplash": {
+          "enabled": true,
+          "title": "ПОТОСКУЕМ?",
+          "subtitle": "Русская тоска · Голубой",
+          "accentColor": "#4f8fd1",
+          "localVariant": "blue"
+        },
+        "customCssSpoiler": true,
+        "editScrollLock": true,
+        "pairedWallpapers": {
+          "enabled": true,
+          "desktopName": "Потоскуем · Голубой.jpg",
+          "mobileName": "Потоскуем · Голубой (телефон).jpg"
+        }
+      },
+      "files": {
+        "themeJson": "themes/potoskuem-blue/theme.json",
+        "previewDesktop": "themes/potoskuem-blue/preview-desktop.jpg",
+        "previewMobile": "themes/potoskuem-blue/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/potoskuem-blue/bg-desktop.jpg",
+        "wallpaperMobile": "themes/potoskuem-blue/bg-mobile.jpg",
+        "sizeBytes": 1316902
+      }
+    },
+    {
+      "id": "potoskuem-phyto",
+      "slug": "potoskuem-phyto",
+      "stThemeName": "Русская тоска · Потоскуем (Фитолампа)",
+      "title": "Русская тоска · Потоскуем (Фитолампа)",
+      "description": "Неоново-розовое окно с фитолампой на верхнем этаже и живой зелёный росток на кнопке отправки посреди зимней ночи.",
+      "version": "1.0.0",
+      "publishedAt": "2026-12-16T20:12:00Z",
+      "isNew": true,
+      "author": {
+        "id": "slopi",
+        "name": "Slopi",
+        "handle": "@Slopi",
+        "url": "https://t.me/sillysloppy",
+        "verified": true
+      },
+      "series": {
+        "id": "potoskuem",
+        "title": "Русская тоска · Потоскуем",
+        "variantLabel": "Фитолампа",
+        "variantColor": "#d154a8",
+        "order": 4
+      },
+      "styles": [
+        "doomer",
+        "art",
+        "custom-layout"
+      ],
+      "colors": [
+        "purple",
+        "green",
+        "dark"
+      ],
+      "palette": [
+        "#160d18",
+        "#29162b",
+        "#d154a8",
+        "#65c47a",
+        "#ecd9e8"
+      ],
+      "tags": [
+        "фитолампа",
+        "неон",
+        "росток",
+        "панельки",
+        "заставка"
+      ],
+      "features": {
+        "animated": true,
+        "minimalism": false,
+        "hasSplash": true,
+        "hasMobile": true,
+        "fpsRating": "160+ FPS"
+      },
+      "capabilities": {
+        "collapsibleTopBar": {
+          "enabled": true,
+          "label": "[· v ·]"
+        },
+        "loadingSplash": {
+          "enabled": true,
+          "title": "ПОТОСКУЕМ?",
+          "subtitle": "Русская тоска · Фитолампа",
+          "accentColor": "#d154a8",
+          "localVariant": "phyto"
+        },
+        "customCssSpoiler": true,
+        "editScrollLock": true,
+        "pairedWallpapers": {
+          "enabled": true,
+          "desktopName": "Потоскуем · Фитолампа.jpg",
+          "mobileName": "Потоскуем · Фитолампа (телефон).jpg"
+        }
+      },
+      "files": {
+        "themeJson": "themes/potoskuem-phyto/theme.json",
+        "previewDesktop": "themes/potoskuem-phyto/preview-desktop.jpg",
+        "previewMobile": "themes/potoskuem-phyto/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/potoskuem-phyto/bg-desktop.jpg",
+        "wallpaperMobile": "themes/potoskuem-phyto/bg-mobile.jpg",
+        "sizeBytes": 1323582
+      }
+    },
+    {
+      "id": "potoskuem-ny",
+      "slug": "potoskuem-ny",
+      "stThemeName": "Русская тоска · Потоскуем (Новогодний)",
+      "title": "Русская тоска · Потоскуем (Новогодний)",
+      "description": "Разноцветная оконная гирлянда, новогодняя звезда на отправке, тёплый снег и праздничный перелив надписи «ПОТОСКУЕМ?».",
+      "version": "1.0.0",
+      "publishedAt": "2026-12-16T20:11:00Z",
+      "isNew": true,
+      "author": {
+        "id": "slopi",
+        "name": "Slopi",
+        "handle": "@Slopi",
+        "url": "https://t.me/sillysloppy",
+        "verified": true
+      },
+      "series": {
+        "id": "potoskuem",
+        "title": "Русская тоска · Потоскуем",
+        "variantLabel": "Новогодний",
+        "variantColor": "#35a86b",
+        "order": 5
+      },
+      "styles": [
+        "holiday",
+        "doomer",
+        "art",
+        "custom-layout"
+      ],
+      "colors": [
+        "multicolor",
+        "green",
+        "red",
+        "amber"
+      ],
+      "palette": [
+        "#0f1614",
+        "#c93b3b",
+        "#de923a",
+        "#35a86b",
+        "#4f8fd1"
+      ],
+      "tags": [
+        "новый год",
+        "гирлянда",
+        "снег",
+        "панельки",
+        "заставка"
+      ],
+      "features": {
+        "animated": true,
+        "minimalism": false,
+        "hasSplash": true,
+        "hasMobile": true,
+        "fpsRating": "160+ FPS"
+      },
+      "capabilities": {
+        "collapsibleTopBar": {
+          "enabled": true,
+          "label": "[· v ·]"
+        },
+        "loadingSplash": {
+          "enabled": true,
+          "title": "ПОТОСКУЕМ?",
+          "subtitle": "Русская тоска · Новогодний",
+          "accentColor": "#35a86b",
+          "localVariant": "ny"
+        },
+        "customCssSpoiler": true,
+        "editScrollLock": true,
+        "pairedWallpapers": {
+          "enabled": true,
+          "desktopName": "Потоскуем · Новогодний.jpg",
+          "mobileName": "Потоскуем · Новогодний (телефон).jpg"
+        }
+      },
+      "files": {
+        "themeJson": "themes/potoskuem-ny/theme.json",
+        "previewDesktop": "themes/potoskuem-ny/preview-desktop.jpg",
+        "previewMobile": "themes/potoskuem-ny/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/potoskuem-ny/bg-desktop.jpg",
+        "wallpaperMobile": "themes/potoskuem-ny/bg-mobile.jpg",
+        "sizeBytes": 1363114
+      }
+    },
+    {
+      "id": "kuranty-hrustal",
+      "slug": "kuranty-hrustal",
+      "stThemeName": "Куранты · Хрусталь",
+      "title": "Куранты · Хрусталь",
+      "description": "Хрустальные бокалы, тёплое шампанское свечение праздничного стола, резные грани карточек и искристые акценты новогодней ночи.",
+      "version": "1.0.0",
+      "publishedAt": "2026-12-12T18:30:00Z",
+      "isNew": true,
+      "author": {
+        "id": "slopi",
+        "name": "Slopi",
+        "handle": "@Slopi",
+        "url": "https://t.me/sillysloppy",
+        "verified": true
+      },
+      "series": null,
+      "styles": [
+        "holiday",
+        "art"
+      ],
+      "colors": [
+        "amber",
+        "light"
+      ],
+      "palette": [
+        "#1c1510",
+        "#3c2c1e",
+        "#e4b468",
+        "#f7e3bd",
+        "#9ac4d8"
+      ],
+      "tags": [
+        "хрусталь",
+        "праздник",
+        "шампанское",
+        "куранты",
+        "уют"
+      ],
+      "features": {
+        "animated": true,
+        "minimalism": false,
+        "hasSplash": false,
+        "hasMobile": true,
+        "fpsRating": "144+ FPS"
+      },
+      "capabilities": {
+        "collapsibleTopBar": false,
+        "loadingSplash": false,
+        "customCssSpoiler": true,
+        "editScrollLock": true,
+        "pairedWallpapers": {
+          "enabled": true,
+          "desktopName": "Куранты · Хрусталь (ПК).jpg",
+          "mobileName": "Куранты · Хрусталь (телефон).jpg"
+        }
+      },
+      "files": {
+        "themeJson": "themes/kuranty-hrustal/theme.json",
+        "previewDesktop": "themes/kuranty-hrustal/preview-desktop.jpg",
+        "previewMobile": "themes/kuranty-hrustal/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/kuranty-hrustal/bg-desktop.jpg",
+        "wallpaperMobile": "themes/kuranty-hrustal/bg-mobile.jpg",
+        "sizeBytes": 559068
+      }
+    },
+    {
+      "id": "snezhny-shar-odin-doma",
+      "slug": "snezhny-shar-odin-doma",
+      "stThemeName": "Снежный шар · Один дома",
+      "title": "Снежный шар · Один дома",
+      "description": "Рождественский отель, латунный колокольчик стойки, еловые ветви, бордовые карточки и тёплый кинематографичный уют зимнего Нью-Йорка.",
+      "version": "1.0.0",
+      "publishedAt": "2026-12-06T17:00:00Z",
+      "isNew": false,
+      "author": {
+        "id": "slopi",
+        "name": "Slopi",
+        "handle": "@Slopi",
+        "url": "https://t.me/sillysloppy",
+        "verified": true
+      },
+      "series": null,
+      "styles": [
+        "holiday",
+        "art",
+        "custom-layout"
+      ],
+      "colors": [
+        "red",
+        "amber",
+        "green"
+      ],
+      "palette": [
+        "#1e1113",
+        "#5c1d24",
+        "#d4a359",
+        "#2e593f",
+        "#f3e7d3"
+      ],
+      "tags": [
+        "рождество",
+        "один дома",
+        "отель",
+        "кино",
+        "зима"
+      ],
+      "features": {
+        "animated": true,
+        "minimalism": false,
+        "hasSplash": false,
+        "hasMobile": true,
+        "fpsRating": "144+ FPS"
+      },
+      "capabilities": {
+        "collapsibleTopBar": false,
+        "loadingSplash": false,
+        "customCssSpoiler": true,
+        "editScrollLock": true,
+        "pairedWallpapers": {
+          "enabled": true,
+          "desktopName": "Один дома - ПК.jpg",
+          "mobileName": "Один дома - телефон.jpg"
+        }
+      },
+      "files": {
+        "themeJson": "themes/snezhny-shar-odin-doma/theme.json",
+        "previewDesktop": "themes/snezhny-shar-odin-doma/preview-desktop.jpg",
+        "previewMobile": "themes/snezhny-shar-odin-doma/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/snezhny-shar-odin-doma/bg-desktop.jpg",
+        "wallpaperMobile": "themes/snezhny-shar-odin-doma/bg-mobile.jpg",
+        "sizeBytes": 823744
+      }
+    },
+    {
+      "id": "vedmin-chas-arkan",
+      "slug": "vedmin-chas-arkan",
+      "stThemeName": "Ведьмин час · Аркан",
+      "title": "Ведьмин час · Аркан",
+      "description": "Мистическая тёмная готика с таро-орнаментами, аметистовым свечением свечей, тонкими серебряными рамками и глубоким бархатным фоном.",
+      "version": "1.0.0",
+      "publishedAt": "2026-11-24T19:00:00Z",
+      "isNew": false,
+      "author": {
+        "id": "slopi",
+        "name": "Slopi",
+        "handle": "@Slopi",
+        "url": "https://t.me/sillysloppy",
+        "verified": true
+      },
+      "series": null,
+      "styles": [
+        "fantasy",
+        "art"
+      ],
+      "colors": [
+        "purple",
+        "dark"
+      ],
+      "palette": [
+        "#120d1a",
+        "#251a36",
+        "#9f6ee6",
+        "#d8b4fe",
+        "#e7dff2"
+      ],
+      "tags": [
+        "готика",
+        "таро",
+        "мистика",
+        "ведьмин час",
+        "фэнтези"
+      ],
+      "features": {
+        "animated": true,
+        "minimalism": false,
+        "hasSplash": false,
+        "hasMobile": true,
+        "fpsRating": "160+ FPS"
+      },
+      "capabilities": {
+        "collapsibleTopBar": false,
+        "loadingSplash": false,
+        "customCssSpoiler": true,
+        "editScrollLock": true,
+        "pairedWallpapers": {
+          "enabled": true,
+          "desktopName": "Ведьмин час · Аркан.jpg",
+          "mobileName": "Ведьмин час · Аркан (телефон).jpg"
+        }
+      },
+      "files": {
+        "themeJson": "themes/vedmin-chas-arkan/theme.json",
+        "previewDesktop": "themes/vedmin-chas-arkan/preview-desktop.jpg",
+        "previewMobile": "themes/vedmin-chas-arkan/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/vedmin-chas-arkan/bg-desktop.jpg",
+        "wallpaperMobile": "themes/vedmin-chas-arkan/bg-mobile.jpg",
+        "sizeBytes": 328212
+      }
+    },
+    {
+      "id": "peterburg-96-asphalt",
+      "slug": "peterburg-96-asphalt",
+      "stThemeName": "Петербург-96 · Мокрый асфальт",
+      "title": "Петербург-96 · Мокрый асфальт",
+      "description": "Сдержанная нуар-эстетика дождливого Питера девяностых: строгая газетно-протокольная вёрстка, ноль лишних анимаций и мгновенный отклик.",
+      "version": "1.0.0",
+      "publishedAt": "2026-11-12T16:00:00Z",
+      "isNew": false,
+      "author": {
+        "id": "slopi",
+        "name": "Slopi",
+        "handle": "@Slopi",
+        "url": "https://t.me/sillysloppy",
+        "verified": true
+      },
+      "series": null,
+      "styles": [
+        "doomer",
+        "minimalism"
+      ],
+      "colors": [
+        "dark",
+        "blue"
+      ],
+      "palette": [
+        "#12161b",
+        "#1e262f",
+        "#70a2c6",
+        "#9eb3c4",
+        "#e0e6ec"
+      ],
+      "tags": [
+        "петербург",
+        "нуар",
+        "90-е",
+        "без анимаций",
+        "дождь"
+      ],
+      "features": {
+        "animated": false,
+        "minimalism": true,
+        "hasSplash": false,
+        "hasMobile": true,
+        "fpsRating": "160+ FPS"
+      },
+      "capabilities": {
+        "collapsibleTopBar": false,
+        "loadingSplash": false,
+        "customCssSpoiler": true,
+        "editScrollLock": true,
+        "pairedWallpapers": {
+          "enabled": true,
+          "desktopName": "Петербург-96 · Мокрый асфальт.jpg",
+          "mobileName": "Петербург-96 · Мокрый асфальт (телефон).jpg"
+        }
+      },
+      "files": {
+        "themeJson": "themes/peterburg-96-asphalt/theme.json",
+        "previewDesktop": "themes/peterburg-96-asphalt/preview-desktop.jpg",
+        "previewMobile": "themes/peterburg-96-asphalt/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/peterburg-96-asphalt/bg-desktop.jpg",
+        "wallpaperMobile": "themes/peterburg-96-asphalt/bg-mobile.jpg",
+        "sizeBytes": 312448
+      }
+    },
+    {
+      "id": "nordic-linen-minimal",
+      "slug": "nordic-linen-minimal",
+      "stThemeName": "Nordic Linen · Чистый лист (Демо)",
+      "title": "Nordic Linen · Чистый лист",
+      "description": "Демо-карточка гостевого автора: светлая бумажная тема для долгого дневного чтения без единой CSS-анимации и визуального шума.",
+      "version": "1.1.0",
+      "publishedAt": "2026-12-15T14:20:00Z",
+      "isNew": true,
+      "isDemoCreator": true,
+      "author": {
+        "id": "mira-ui",
+        "name": "Mira · Paper UI",
+        "handle": "@mira_ui",
+        "url": "",
+        "verified": false
+      },
+      "series": null,
+      "styles": [
+        "minimalism"
+      ],
+      "colors": [
+        "light",
+        "amber"
+      ],
+      "palette": [
+        "#f3ede2",
+        "#fcf9f3",
+        "#d65c86",
+        "#7a7064",
+        "#24201c"
+      ],
+      "tags": [
+        "Демо другого креатора",
+        "минимализм",
+        "светлая",
+        "чтение",
+        "без анимаций"
+      ],
+      "features": {
+        "animated": false,
+        "minimalism": true,
+        "hasSplash": false,
+        "hasMobile": true,
+        "fpsRating": "160+ FPS"
+      },
+      "capabilities": {},
+      "files": {
+        "themeJson": "themes/nordic-linen-minimal/theme.json",
+        "previewDesktop": "themes/nordic-linen-minimal/preview-desktop.jpg",
+        "previewMobile": "themes/nordic-linen-minimal/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/nordic-linen-minimal/bg-desktop.jpg",
+        "wallpaperMobile": "themes/nordic-linen-minimal/bg-mobile.jpg",
+        "sizeBytes": 2243
+      }
+    },
+    {
+      "id": "sage-glass-static",
+      "slug": "sage-glass-static",
+      "stThemeName": "Sage Glass · Тихий лес (Демо)",
+      "title": "Sage Glass · Тихий лес",
+      "description": "Демо-карточка гостевого автора: глубокий шалфейно-графитовый минимализм с чистой сеткой карточек и нулевой нагрузкой на GPU.",
+      "version": "1.0.0",
+      "publishedAt": "2026-12-02T11:00:00Z",
+      "isNew": false,
+      "isDemoCreator": true,
+      "author": {
+        "id": "kuro-craft",
+        "name": "Kuro · Zen Themes",
+        "handle": "@kuro_craft",
+        "url": "",
+        "verified": false
+      },
+      "series": null,
+      "styles": [
+        "minimalism",
+        "custom-layout"
+      ],
+      "colors": [
+        "green",
+        "dark"
+      ],
+      "palette": [
+        "#0d1412",
+        "#14201b",
+        "#58b982",
+        "#84daaa",
+        "#e5eee9"
+      ],
+      "tags": [
+        "Демо другого креатора",
+        "минимализм",
+        "шалфей",
+        "фокус",
+        "160+ FPS"
+      ],
+      "features": {
+        "animated": false,
+        "minimalism": true,
+        "hasSplash": false,
+        "hasMobile": true,
+        "fpsRating": "160+ FPS"
+      },
+      "capabilities": {},
+      "files": {
+        "themeJson": "themes/sage-glass-static/theme.json",
+        "previewDesktop": "themes/sage-glass-static/preview-desktop.jpg",
+        "previewMobile": "themes/sage-glass-static/preview-mobile.jpg",
+        "wallpaperDesktop": "themes/sage-glass-static/bg-desktop.jpg",
+        "wallpaperMobile": "themes/sage-glass-static/bg-mobile.jpg",
+        "sizeBytes": 2232
+      }
+    }
+  ]
+}
