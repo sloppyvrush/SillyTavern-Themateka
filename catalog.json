@@ -1,10 +1,60 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.17-1",
-  "updatedAt": "2026-12-17T15:50:00Z",
+  "catalogVersion": "2026.12.17-2",
+  "updatedAt": "2026-12-17T16:40:00Z",
   "title": "Тематека · Themateka — Витрина тем SillyTavern",
   "botUrl": "https://t.me/SloppyHelper_bot",
   "repoUrl": "https://github.com/sloppyvrush/SillyTavern-Themateka",
+  "categories": [
+    {
+      "id": "minimalism",
+      "label": "Минимализм"
+    },
+    {
+      "id": "art",
+      "label": "Арт / Иллюстративные"
+    },
+    {
+      "id": "custom-layout",
+      "label": "Кастом-лейаут"
+    },
+    {
+      "id": "doomer",
+      "label": "Думер / Пост-панк"
+    },
+    {
+      "id": "fantasy",
+      "label": "Фэнтези / Романтэнси"
+    },
+    {
+      "id": "gothic",
+      "label": "Готика / Дарк"
+    },
+    {
+      "id": "scifi",
+      "label": "Киберпанк / Sci-Fi"
+    },
+    {
+      "id": "retro",
+      "label": "Ретро / Винтаж / Y2K"
+    },
+    {
+      "id": "cozy",
+      "label": "Уютные / Пастель"
+    },
+    {
+      "id": "anime",
+      "label": "Аниме / Новелла"
+    },
+    {
+      "id": "fandom",
+      "label": "Игры / Фандомы"
+    },
+    {
+      "id": "holiday",
+      "label": "Праздничные"
+    }
+  ],
   "authors": [
     {
       "id": "slopi",
@@ -15,7 +65,8 @@
       "bio": "Атмосферные сюжетные миры для SillyTavern: серия «Русская тоска · Потоскуем», «Куранты», «Ведьмин час», «Петербург-96» и «Снежный шар».",
       "url": "https://t.me/sillysloppy",
       "accentColor": "#eb5e91",
-      "avatar": ""
+      "avatar": "",
+      "channelTitle": "sillysloppy"
     },
     {
       "id": "mira-ui",
@@ -27,7 +78,8 @@
       "bio": "Демонстрационный профиль стороннего креатора: светлые бумажные и минималистичные темы без анимаций для проверки фильтров витрины.",
       "url": "",
       "accentColor": "#d68a59",
-      "avatar": ""
+      "avatar": "",
+      "channelTitle": ""
     },
     {
       "id": "kuro-craft",
@@ -36,10 +88,11 @@
       "verified": false,
       "isDemo": true,
       "role": "Демо гостевого автора",
-      "bio": "Демонстрационный профиль стороннего креатора: ультралёгкие тёмные темы с акцентом на читаемость и 160+ FPS.",
+      "bio": "Демонстрационный профиль стороннего креатора: ультралёгкие тёмные темы с акцентом на читаемость и чистый минимализм.",
       "url": "",
       "accentColor": "#58b982",
-      "avatar": ""
+      "avatar": "",
+      "channelTitle": ""
     }
   ],
   "themes": [
@@ -57,7 +110,8 @@
         "name": "Slopi",
         "handle": "@Slopi",
         "url": "https://t.me/sillysloppy",
-        "verified": true
+        "verified": true,
+        "channelTitle": "sillysloppy"
       },
       "series": {
         "id": "potoskuem",
@@ -93,8 +147,7 @@
         "animated": true,
         "minimalism": false,
         "hasSplash": true,
-        "hasMobile": true,
-        "fpsRating": "160+ FPS"
+        "hasMobile": true
       },
       "capabilities": {
         "collapsibleTopBar": {
@@ -139,7 +192,8 @@
         "name": "Slopi",
         "handle": "@Slopi",
         "url": "https://t.me/sillysloppy",
-        "verified": true
+        "verified": true,
+        "channelTitle": "sillysloppy"
       },
       "series": {
         "id": "potoskuem",
@@ -175,8 +229,7 @@
         "animated": true,
         "minimalism": false,
         "hasSplash": true,
-        "hasMobile": true,
-        "fpsRating": "160+ FPS"
+        "hasMobile": true
       },
       "capabilities": {
         "collapsibleTopBar": {
@@ -221,7 +274,8 @@
         "name": "Slopi",
         "handle": "@Slopi",
         "url": "https://t.me/sillysloppy",
-        "verified": true
+        "verified": true,
+        "channelTitle": "sillysloppy"
       },
       "series": {
         "id": "potoskuem",
@@ -257,8 +311,7 @@
         "animated": true,
         "minimalism": false,
         "hasSplash": true,
-        "hasMobile": true,
-        "fpsRating": "160+ FPS"
+        "hasMobile": true
       },
       "capabilities": {
         "collapsibleTopBar": {
@@ -303,7 +356,8 @@
         "name": "Slopi",
         "handle": "@Slopi",
         "url": "https://t.me/sillysloppy",
-        "verified": true
+        "verified": true,
+        "channelTitle": "sillysloppy"
       },
       "series": {
         "id": "potoskuem",
@@ -340,8 +394,7 @@
         "animated": true,
         "minimalism": false,
         "hasSplash": true,
-        "hasMobile": true,
-        "fpsRating": "160+ FPS"
+        "hasMobile": true
       },
       "capabilities": {
         "collapsibleTopBar": {
@@ -386,7 +439,8 @@
         "name": "Slopi",
         "handle": "@Slopi",
         "url": "https://t.me/sillysloppy",
-        "verified": true
+        "verified": true,
+        "channelTitle": "sillysloppy"
       },
       "series": {
         "id": "potoskuem",
@@ -425,8 +479,7 @@
         "animated": true,
         "minimalism": false,
         "hasSplash": true,
-        "hasMobile": true,
-        "fpsRating": "160+ FPS"
+        "hasMobile": true
       },
       "capabilities": {
         "collapsibleTopBar": {
@@ -471,7 +524,8 @@
         "name": "Slopi",
         "handle": "@Slopi",
         "url": "https://t.me/sillysloppy",
-        "verified": true
+        "verified": true,
+        "channelTitle": "sillysloppy"
       },
       "series": null,
       "styles": [
@@ -500,8 +554,7 @@
         "animated": true,
         "minimalism": false,
         "hasSplash": false,
-        "hasMobile": true,
-        "fpsRating": "144+ FPS"
+        "hasMobile": true
       },
       "capabilities": {
         "collapsibleTopBar": false,
@@ -537,13 +590,15 @@
         "name": "Slopi",
         "handle": "@Slopi",
         "url": "https://t.me/sillysloppy",
-        "verified": true
+        "verified": true,
+        "channelTitle": "sillysloppy"
       },
       "series": null,
       "styles": [
         "holiday",
         "art",
-        "custom-layout"
+        "custom-layout",
+        "cozy"
       ],
       "colors": [
         "red",
@@ -568,8 +623,7 @@
         "animated": true,
         "minimalism": false,
         "hasSplash": false,
-        "hasMobile": true,
-        "fpsRating": "144+ FPS"
+        "hasMobile": true
       },
       "capabilities": {
         "collapsibleTopBar": false,
@@ -605,10 +659,12 @@
         "name": "Slopi",
         "handle": "@Slopi",
         "url": "https://t.me/sillysloppy",
-        "verified": true
+        "verified": true,
+        "channelTitle": "sillysloppy"
       },
       "series": null,
       "styles": [
+        "gothic",
         "fantasy",
         "art"
       ],
@@ -634,8 +690,7 @@
         "animated": true,
         "minimalism": false,
         "hasSplash": false,
-        "hasMobile": true,
-        "fpsRating": "160+ FPS"
+        "hasMobile": true
       },
       "capabilities": {
         "collapsibleTopBar": false,
@@ -671,11 +726,13 @@
         "name": "Slopi",
         "handle": "@Slopi",
         "url": "https://t.me/sillysloppy",
-        "verified": true
+        "verified": true,
+        "channelTitle": "sillysloppy"
       },
       "series": null,
       "styles": [
         "doomer",
+        "retro",
         "minimalism"
       ],
       "colors": [
@@ -700,8 +757,7 @@
         "animated": false,
         "minimalism": true,
         "hasSplash": false,
-        "hasMobile": true,
-        "fpsRating": "160+ FPS"
+        "hasMobile": true
       },
       "capabilities": {
         "collapsibleTopBar": false,
@@ -742,7 +798,8 @@
       },
       "series": null,
       "styles": [
-        "minimalism"
+        "minimalism",
+        "cozy"
       ],
       "colors": [
         "light",
@@ -766,8 +823,7 @@
         "animated": false,
         "minimalism": true,
         "hasSplash": false,
-        "hasMobile": true,
-        "fpsRating": "160+ FPS"
+        "hasMobile": true
       },
       "capabilities": {},
       "files": {
@@ -816,15 +872,13 @@
         "Демо другого креатора",
         "минимализм",
         "шалфей",
-        "фокус",
-        "160+ FPS"
+        "фокус"
       ],
       "features": {
         "animated": false,
         "minimalism": true,
         "hasSplash": false,
-        "hasMobile": true,
-        "fpsRating": "160+ FPS"
+        "hasMobile": true
       },
       "capabilities": {},
       "files": {

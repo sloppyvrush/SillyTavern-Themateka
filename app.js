@@ -1,9 +1,13 @@
 // Автономная веб-витрина тем SillyTavern (готова для GitHub Pages и VPS).
 // Читает тот же ./catalog.json и использует общее безопасное ядро ./lib/catalog-core.js + ./lib/security.js.
 
-import { normalizeCatalog, sanitizeStThemeObject } from './lib/security.js';
+import { escapeHtml, normalizeCatalog, sanitizeStThemeObject } from './lib/security.js';
 import {
+    STYLE_LABELS,
     createDefaultFilters,
+    resolveCatalogCategories,
+    deriveCreatorAuthorFields,
+    renderCreatorChannelLinkHtml,
     filterAndSortThemes,
     groupThemesIntoCards,
     buildCreatorThemePack,
@@ -52,6 +56,7 @@ const state = {
         authorHandle: '',
         authorUrl: '',
         styles: ['art'],
+        suggestedCategory: '',
         colors: ['dark'],
         palette: ['#181b23', '#2a3040', '#eb5e91', '#4d6f53', '#f3eee5'],
         animated: false,
@@ -109,7 +114,8 @@ function renderCardsOnlyOnSearch() {
         return;
     }
     const isWhatsNew = state.activeTab === 'whatsnew';
-    const filtered = filterAndSortThemes(catalogData.themes, state.filters, { onlyNew: isWhatsNew });
+    const { styleLabels } = resolveCatalogCategories(catalogData);
+    const filtered = filterAndSortThemes(catalogData.themes, state.filters, { onlyNew: isWhatsNew, styleLabels });
     const cards = groupThemesIntoCards(filtered, {
         allCatalogThemes: catalogData.themes,
         expandSeries: state.filters.expandSeries,
@@ -120,7 +126,7 @@ function renderCardsOnlyOnSearch() {
     const wrapper = document.createElement('div');
     wrapper.innerHTML =
         cards.length > 0
-            ? `<div class="sttg-cards-grid">${cards.map(c => renderThemeCardHtml(c, state)).join('')}</div>`
+            ? `<div class="sttg-cards-grid">${cards.map(c => renderThemeCardHtml(c, state, styleLabels)).join('')}</div>`
             : `<div class="sttg-empty-box">
                 <div class="sttg-empty-icon">🔍</div>
                 <h3>Ничего не нашлось под запрос</h3>
@@ -143,6 +149,12 @@ function readFileAsDataUrl(file) {
 mount?.addEventListener('click', e => {
     const target = e.target;
     if (!(target instanceof Element)) return;
+
+    const extLink = target.closest('a[data-sttg-external-link], a.sttg-tgk-link');
+    if (extLink) {
+        e.stopPropagation();
+        return;
+    }
 
     if (target.matches('[data-sttg-act="close-detail-backdrop"]')) {
         state.detailThemeId = '';
@@ -324,12 +336,26 @@ mount?.addEventListener('input', e => {
     const df = target.getAttribute('data-sttg-draft');
     if (df && (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) {
         state.submitDraft[df] = target.value;
+        const draft = state.submitDraft;
         const titleEl = mount.querySelector('.sttg-submit-preview-col .sttg-card-title');
         const descEl = mount.querySelector('.sttg-submit-preview-col .sttg-card-desc');
-        const authEl = mount.querySelector('.sttg-submit-preview-col .sttg-author-chip');
-        if (titleEl) titleEl.textContent = state.submitDraft.title || 'Название твоей темы';
-        if (descEl) descEl.textContent = state.submitDraft.description || 'Здесь появится описание твоей темы в витрине.';
-        if (authEl) authEl.textContent = state.submitDraft.authorHandle || '@creator';
+        const authorGroupEl = mount.querySelector('.sttg-submit-preview-col [data-sttg-live-author-group]');
+        const tagsEl = mount.querySelector('.sttg-submit-preview-col [data-sttg-live-tags]');
+        if (titleEl) titleEl.textContent = draft.title || 'Название твоей темы';
+        if (descEl) descEl.textContent = draft.description || 'Здесь появится описание твоей темы в витрине.';
+        if (authorGroupEl) {
+            const derived = deriveCreatorAuthorFields(draft);
+            authorGroupEl.innerHTML = `<span class="sttg-author-chip">${escapeHtml(derived.handle)}</span>${renderCreatorChannelLinkHtml(derived.url, derived.channelTitle)}`;
+        }
+        if (tagsEl) {
+            const { styleLabels } = resolveCatalogCategories(catalogData);
+            const cleanSuggested = String(draft.suggestedCategory || '').trim().slice(0, 40);
+            tagsEl.innerHTML = [
+                ...(draft.styles || ['art']).slice(0, 2).map(s => `<span class="sttg-pill-tag">${escapeHtml(styleLabels[s] || STYLE_LABELS[s] || s)}</span>`),
+                draft.minimalism && !(draft.styles || []).slice(0, 2).includes('minimalism') ? '<span class="sttg-pill-tag">Минимализм</span>' : '',
+                cleanSuggested ? `<span class="sttg-pill-tag sttg-pill-suggested">+ ${escapeHtml(cleanSuggested)}</span>` : '',
+            ].join('');
+        }
     }
 });
 
