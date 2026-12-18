@@ -13,6 +13,8 @@ import {
     groupThemesIntoCards,
     buildCreatorThemePack,
     formatByteSize,
+    applyThemeStats,
+    formatCount,
 } from './lib/catalog-core.js';
 import { initSketches } from './js/sketch.js';
 import { mountDoodles, doodle } from './js/doodles.js';
@@ -23,9 +25,35 @@ import { initFx, toast, say, revealIn, registerSecret } from './js/fx.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = escapeHtml;
 
+/* ---------- Хранилище браузера (без него сайт тоже работает) ---------- */
+const store = {
+    get(key, fallback) {
+        try {
+            const v = localStorage.getItem(key);
+            return v == null ? fallback : JSON.parse(v);
+        } catch {
+            return fallback;
+        }
+    },
+    set(key, value) {
+        try {
+            localStorage.setItem(key, JSON.stringify(value));
+        } catch {
+            /* приватный режим — живём без памяти */
+        }
+    },
+};
+
+const ID_RE = /^[a-z0-9][a-z0-9_-]{0,95}$/i;
+
 const state = {
     catalog: { authors: [], themes: [] },
     filters: createDefaultFilters(),
+    pick: { colors: new Set(), styles: new Set() },
+    view: 'all', // 'all' | 'following'
+    panelOpen: false,
+    following: new Set((store.get('themateka.following', []) || []).filter(id => typeof id === 'string' && ID_RE.test(id))),
+    statsOn: false,
     selected: {},
     draft: {
         title: '',
@@ -94,70 +122,147 @@ function renderStats() {
     refreshDecor(ul);
 }
 
-/* ---------- Лента ---------- */
+/* ---------- Лента «новые темы» ---------- */
+
+function ribbonCards() {
+    const list = filterAndSortThemes(state.catalog.themes, createDefaultFilters());
+    return groupThemesIntoCards(list, { allCatalogThemes: state.catalog.themes, expandSeries: false, activeColor: 'all', selectedVariantBySeries: {} }).slice(0, 12);
+}
 
 function renderRibbon() {
     const track = $('[data-ribbon]');
     if (!track) return;
-    const list = filterAndSortThemes(state.catalog.themes, createDefaultFilters());
-    if (!list.length) {
+    const cards = ribbonCards();
+    if (!cards.length) {
         track.innerHTML = '';
         return;
     }
-    const items = list
-        .map((t, i) => {
-            const mobile = i % 3 === 2 && t.files.previewMobile;
-            const src = mobile ? t.files.previewMobile : t.files.previewDesktop;
-            if (!src) return '';
-            const rot = (((i * 37) % 9) - 4) * 0.9;
-            return `<button type="button" class="pol ${mobile ? 'pol-m' : ''}" style="--rot:${rot.toFixed(1)}deg" data-act="ribbon-open" data-theme-id="${esc(t.id)}" data-frame="${mobile ? 'mobile' : 'desktop'}">
-                <span class="tape" style="--tr:${(rot * -3).toFixed(0)}deg"></span>
-                <img src="${esc(src)}" alt="${esc(shortTitle(t))}" loading="lazy" decoding="async" />
-                <span class="pol-cap hand">${esc(shortTitle(t))}</span>
+    const items = cards
+        .map((c, i) => {
+            const t = c.activeTheme;
+            const src = t.files.previewDesktop || t.files.previewMobile;
+            const rot = (((i * 37) % 9) - 4) * 0.55;
+            const n = c.kind === 'series' ? c.variants.length : 1;
+            const drops =
+                c.kind === 'series'
+                    ? `<span class="mini-drops">${c.variants
+                          .slice(0, 6)
+                          .map(v => `<i style="--c:${sanitizeHexColor(v.series?.variantColor || v.palette?.[2] || '#f2a7bd')}"></i>`)
+                          .join('')}</span>`
+                    : '';
+            return `<button type="button" class="mini" style="--rot:${rot.toFixed(2)}deg" data-act="ribbon-open" data-card="${esc(c.cardKey)}" data-theme-id="${esc(t.id)}" aria-label="Открыть «${esc(themeTitle(t))}» на весь экран">
+                <span class="mini-in" data-sketch="box-light" data-seed="rb-${esc(c.cardKey)}">
+                    <span class="tape" style="--tr:${(rot * -4).toFixed(0)}deg"></span>
+                    <span class="mini-shot">${src ? `<img src="${esc(src)}" alt="" loading="lazy" decoding="async" />` : ''}${t.isNew ? '<span class="stamp stamp-new">новинка!</span>' : ''}</span>
+                    <span class="mini-body">
+                        <span class="mini-title">${esc(themeTitle(t))}</span>
+                        <span class="mini-meta"><span class="hand mini-author">${esc(t.author?.handle || t.author?.name || '')}</span><span class="mini-count hand">${n > 1 ? `${drops}${n} ${plural(n, ['перекрас', 'перекраса', 'перекрасов'])}` : `<span class="mini-drops">${(t.palette || []).slice(0, 4).map(c => `<i style="--c:${sanitizeHexColor(c)}"></i>`).join('')}</span>`}</span></span>
+                    </span>
+                </span>
             </button>`;
         })
         .join('');
     track.innerHTML = `<div class="ribbon-row">${items}</div><div class="ribbon-row" aria-hidden="true">${items}</div>`;
     track.querySelectorAll('.ribbon-row[aria-hidden] button').forEach(b => b.setAttribute('tabindex', '-1'));
+    refreshDecor(track);
 }
 
 /* ---------- Фильтры ---------- */
 
-function renderFilters() {
-    const box = $('[data-filters]');
-    if (!box) return;
+const SORT_CHIPS = [
+    { id: 'newest', label: 'новые' },
+    { id: 'popular', label: 'популярные', needsStats: true },
+    { id: 'loved', label: 'любимые', needsStats: true },
+    { id: 'title', label: 'от А до Я' },
+];
+
+function activeFilterCount() {
     const f = state.filters;
-    const colors = COLOR_FILTERS.map(
-        c => `<button type="button" class="blob-btn ${f.color === c.id ? 'is-on' : ''}" data-act="color" data-color="${esc(c.id)}" title="${esc(c.label)}" aria-pressed="${f.color === c.id}">
-            <span class="blob" style="--sw:${esc(c.swatch)}"></span>
-            <span class="blob-label hand">${esc(c.label)}</span>
-            ${f.color === c.id ? `<span class="blob-ring" data-sketch="circle" data-seed="c-${esc(c.id)}"></span>` : ''}
-        </button>`
-    ).join('');
-    const styles = cats().styleFilters.map(
-        s => `<button type="button" class="chip ${f.style === s.id ? 'is-on' : ''}" data-act="style" data-style="${esc(s.id)}" aria-pressed="${f.style === s.id}">${esc(s.label)}${f.style === s.id ? `<span class="chip-ring" data-sketch="box-light" data-seed="s-${esc(s.id)}"></span>` : ''}</button>`
-    ).join('');
-    const tog = (act, on, label) =>
-        `<button type="button" class="tog ${on ? 'is-on' : ''}" data-act="${act}" aria-pressed="${on}"><span class="tog-box" data-sketch="box-light" data-seed="${act}">${on ? '<span class="tog-check">✓</span>' : ''}</span>${label}</button>`;
-    const sort = SORT_OPTIONS.map(o => `<option value="${esc(o.id)}" ${f.sortBy === o.id ? 'selected' : ''}>${esc(o.label)}</option>`).join('');
-    box.innerHTML = `
-        <label class="search">
-            <span class="search-ico" aria-hidden="true">${doodle('spiral', 'search')}</span>
-            <input type="search" data-search placeholder="поиск: «потоскуем», @Sloppy, зима, готика…" value="${esc(f.query)}" autocomplete="off" />
-            <span class="search-line" data-sketch="line" data-seed="search"></span>
-        </label>
-        <div class="filter-row colors" role="group" aria-label="Цвет">${colors}</div>
-        <div class="filter-row styles" role="group" aria-label="Стиль">${styles}</div>
-        <div class="filter-row toggles">
-            ${tog('anim-static', f.animMode === 'static', 'без анимаций')}
-            ${tog('anim-on', f.animMode === 'animated', 'с анимациями')}
-            ${tog('splash', f.onlySplash, 'с заставкой')}
-            ${tog('expand', f.expandSeries, 'развернуть перекрасы')}
-            <label class="sort hand">сортировка:
-                <select data-sort>${sort}</select>
+    return state.pick.colors.size + state.pick.styles.size + (f.animMode !== 'all' ? 1 : 0) + (f.onlySplash ? 1 : 0) + (f.onlyMobile ? 1 : 0);
+}
+
+/** Квадратик-галочка в стиле «без анимаций / с анимациями». */
+function box(act, on, label, attrs = '', extra = '') {
+    return `<button type="button" class="tog ${on ? 'is-on' : ''}" data-act="${act}" ${attrs} aria-pressed="${on}"><span class="tog-box" data-sketch="box-light" data-seed="${esc(act)}-${esc(label)}">${on ? '<span class="tog-check">✓</span>' : ''}</span>${extra}${esc(label)}</button>`;
+}
+
+function renderFilters() {
+    const bar = $('[data-filters]');
+    if (!bar) return;
+    const f = state.filters;
+    const count = activeFilterCount();
+    const sorts = SORT_CHIPS.filter(o => !o.needsStats || state.statsOn)
+        .map(
+            o => `<button type="button" class="sort-chip hand ${f.sortBy === o.id ? 'is-on' : ''}" data-act="sort" data-sort-id="${esc(o.id)}" aria-pressed="${f.sortBy === o.id}">${esc(o.label)}${f.sortBy === o.id ? `<span class="sort-ring" data-sketch="circle" data-seed="so-${esc(o.id)}"></span>` : ''}</button>`
+        )
+        .join('');
+    const follows = state.following.size;
+    const colorsHtml = COLOR_FILTERS.filter(c => c.id !== 'all')
+        .map(c => box('pick-color', state.pick.colors.has(c.id), c.label, `data-color="${esc(c.id)}"`, `<span class="mini-blob" style="--sw:${esc(c.swatch)}"></span>`))
+        .join('');
+    const stylesHtml = cats()
+        .styleFilters.filter(s => s.id !== 'all')
+        .map(s => box('pick-style', state.pick.styles.has(s.id), s.label, `data-style="${esc(s.id)}"`))
+        .join('');
+    bar.innerHTML = `
+        <div class="view-tabs" role="tablist" aria-label="Какие темы показать">
+            <button type="button" role="tab" class="view-tab ${state.view === 'all' ? 'is-on' : ''}" data-act="view" data-view="all" aria-selected="${state.view === 'all'}">все темы${state.view === 'all' ? '<span class="view-line" data-sketch="underline" data-seed="vt-all"></span>' : ''}</button>
+            <button type="button" role="tab" class="view-tab ${state.view === 'following' ? 'is-on' : ''}" data-act="view" data-view="following" aria-selected="${state.view === 'following'}">мои авторы <span class="view-count">${follows}</span>${state.view === 'following' ? '<span class="view-line" data-sketch="underline" data-seed="vt-fol"></span>' : ''}</button>
+        </div>
+        <div class="filter-bar">
+            <label class="search">
+                <span class="search-ico" aria-hidden="true">${doodle('spiral', 'search')}</span>
+                <input type="search" data-search placeholder="поиск: «потоскуем», @Sloppy, зима, готика…" value="${esc(f.query)}" autocomplete="off" />
+                <span class="search-line" data-sketch="line" data-seed="search"></span>
             </label>
+            <button type="button" class="filters-btn ${state.panelOpen ? 'is-open' : ''}" data-act="toggle-panel" aria-expanded="${state.panelOpen}" aria-controls="filtersPanel" data-sketch="box-light" data-seed="fbtn">
+                <span class="filters-ico" aria-hidden="true">${doodle('swatch', 'fbtn')}</span>
+                фильтры${count ? `<span class="filters-badge">${count}</span>` : ''}
+                <span class="filters-caret" aria-hidden="true">▾</span>
+            </button>
+        </div>
+        <div class="filter-row sorts">
+            <span class="hand sort-label">сортировка:</span>${sorts}
+            <span class="sorts-gap"></span>
+            ${box('expand', f.expandSeries, 'развернуть перекрасы')}
+        </div>
+        <div class="filters-panel ${state.panelOpen ? 'is-open' : ''}" id="filtersPanel" ${state.panelOpen ? '' : 'inert'}>
+            <div class="filters-panel-in" data-sketch="box-hatch" data-seed="fpanel">
+                <fieldset class="fp-group">
+                    <legend class="hand">цвет</legend>
+                    <div class="fp-boxes">${colorsHtml}</div>
+                </fieldset>
+                <fieldset class="fp-group">
+                    <legend class="hand">категории</legend>
+                    <div class="fp-boxes">${stylesHtml}</div>
+                </fieldset>
+                <fieldset class="fp-group fp-row">
+                    <legend class="hand">движение и детали</legend>
+                    <div class="fp-boxes">
+                        ${box('anim-static', f.animMode === 'static', 'без анимаций')}
+                        ${box('anim-on', f.animMode === 'animated', 'с анимациями')}
+                        ${box('splash', f.onlySplash, 'с экраном загрузки')}
+                        ${box('mobile', f.onlyMobile, 'есть версия для телефона')}
+                    </div>
+                </fieldset>
+                <div class="fp-foot">
+                    <span class="hand fp-hint">галочки внутри одной группы складываются: «красный» + «голубой» покажет и те, и те</span>
+                    ${count ? '<button type="button" class="link-btn hand" data-act="reset">снять все галочки ✕</button>' : ''}
+                </div>
+            </div>
         </div>`;
-    refreshDecor(box);
+    refreshDecor(bar);
+}
+
+/** Перерисовать фильтры, не теряя фокус поиска. */
+function rerenderFilters() {
+    const had = document.activeElement?.matches?.('[data-search]');
+    renderFilters();
+    if (had) {
+        const inp = $('[data-search]');
+        inp?.focus();
+        inp?.setSelectionRange(inp.value.length, inp.value.length);
+    }
 }
 
 /* ---------- Карточки ---------- */
@@ -169,6 +274,17 @@ function stamps(t) {
     out.push(`<span class="stamp">${t.features?.animated ? 'анимации' : 'без анимаций'}</span>`);
     if (t.isDemoCreator) out.push('<span class="stamp stamp-demo">демо</span>');
     return out.join('');
+}
+
+function statsHtml(t) {
+    if (!state.statsOn || !t.stats) return '';
+    const liked = t.stats.liked;
+    return `<div class="card-stats">
+        <button type="button" class="like ${liked ? 'is-liked' : ''}" data-act="like" data-theme-id="${esc(t.id)}" aria-pressed="${liked}" title="${liked ? 'Убрать сердечко' : 'Нравится'}">
+            <span class="like-heart" data-doodle="heart" data-seed="lk-${esc(t.id)}"></span><span class="like-n">${esc(formatCount(t.stats.likes))}</span>
+        </button>
+        <span class="dl-n hand" title="Скачиваний">⬇ ${esc(formatCount(t.stats.downloads))} ${plural(t.stats.downloads, ['скачивание', 'скачивания', 'скачиваний'])}</span>
+    </div>`;
 }
 
 function cardHtml(card, idx, opts = {}) {
@@ -214,9 +330,10 @@ function cardHtml(card, idx, opts = {}) {
                     <span class="palette">${pal}</span>
                     <span class="tags">${tags}</span>
                 </div>
+                ${statsHtml(t)}
                 <div class="card-actions">
                     <button type="button" class="btn btn-ghost" data-act="open" data-theme-id="${esc(t.id)}">Смотреть</button>
-                    ${t.files.themeJson ? `<a class="btn btn-rose" href="${esc(t.files.themeJson)}" download="${esc(t.stThemeName || t.slug)}.json" data-sketch="box-light" data-seed="dl-${esc(key)}">Скачать .json</a>` : ''}
+                    ${t.files.themeJson ? `<a class="btn btn-rose" href="${esc(t.files.themeJson)}" download="${esc(t.stThemeName || t.slug)}.json" data-act="download" data-theme-id="${esc(t.id)}" data-sketch="box-light" data-seed="dl-${esc(key)}">Скачать .json</a>` : ''}
                     <span class="size hand">${esc(formatByteSize(t.files.sizeBytes))}</span>
                 </div>
             </div>
@@ -225,14 +342,21 @@ function cardHtml(card, idx, opts = {}) {
 }
 
 function currentList() {
-    return filterAndSortThemes(state.catalog.themes, state.filters, { styleLabels: cats().styleLabels });
+    const base = filterAndSortThemes(state.catalog.themes, { ...state.filters, color: 'all', style: 'all' }, { styleLabels: cats().styleLabels });
+    const { colors, styles } = state.pick;
+    return base.filter(t => {
+        if (state.view === 'following' && !state.following.has(t.author?.id)) return false;
+        if (colors.size && !(t.colors || []).some(c => colors.has(c))) return false;
+        if (styles.size && !(t.styles || []).some(st => styles.has(st))) return false;
+        return true;
+    });
 }
 
 function currentCards() {
     return groupThemesIntoCards(currentList(), {
         allCatalogThemes: state.catalog.themes,
         expandSeries: state.filters.expandSeries,
-        activeColor: state.filters.color,
+        activeColor: state.pick.colors.size ? [...state.pick.colors][0] : 'all',
         selectedVariantBySeries: state.selected,
     });
 }
@@ -240,7 +364,7 @@ function currentCards() {
 function isFiltered() {
     const d = createDefaultFilters();
     const f = state.filters;
-    return f.query.trim() || f.color !== d.color || f.style !== d.style || f.animMode !== d.animMode || f.onlySplash || f.authorId !== 'all';
+    return f.query.trim() || activeFilterCount() > 0 || f.animMode !== d.animMode || f.authorId !== 'all';
 }
 
 function renderGrid() {
@@ -254,7 +378,15 @@ function renderGrid() {
         meta.innerHTML = `<span>нашлось ${list.length} ${plural(list.length, ['тема', 'темы', 'тем'])}${author ? ` у ${esc(author.handle || author.name)}` : ''}</span>
             ${isFiltered() ? `<button type="button" class="link-btn hand" data-act="reset">сбросить всё ✕</button>` : ''}`;
     }
-    if (!cards.length) {
+    if (!cards.length && state.view === 'following' && !state.following.size) {
+        grid.innerHTML = `<div class="empty" data-art-host>
+            <img alt="" data-art="mascot-sleep" />
+            <div class="empty-fallback"><span data-doodle="heart" data-seed="empty-f"></span></div>
+            <h3>Ты пока ни за кем не следишь</h3>
+            <p class="hand">загляни к авторам и нажми «следить» — здесь соберутся только их темы</p>
+            <a class="btn btn-rose" href="#authors" data-sketch="box" data-seed="empty-au">К авторам</a>
+        </div>`;
+    } else if (!cards.length) {
         grid.innerHTML = `<div class="empty" data-art-host>
             <img alt="" data-art="mascot-sleep" />
             <div class="empty-fallback"><span data-doodle="moon" data-seed="empty"></span><span class="zzz hand">z z z</span></div>
@@ -318,6 +450,7 @@ function renderAuthors() {
                         <div class="author-actions">
                             <button type="button" class="btn btn-ghost btn-sm" data-act="author" data-author-id="${esc(a.id)}">${count} ${plural(count, ['тема', 'темы', 'тем'])} →</button>
                             ${renderCreatorChannelLinkHtml(a.url, a.channelTitle)}
+                            <button type="button" class="follow ${state.following.has(a.id) ? 'is-on' : ''}" data-act="follow" data-author-id="${esc(a.id)}" aria-pressed="${state.following.has(a.id)}">${state.following.has(a.id) ? '♥ слежу' : '♡ следить'}</button>
                         </div>
                     </div>
                 </div>
@@ -374,6 +507,98 @@ function readAsDataUrl(file) {
     });
 }
 
+/* ---------- Общие счётчики ♥ и ⬇ ---------- */
+// Сервер — server-and-bot (тот же, что принимает темы). Адрес берётся из catalog.json → statsApiUrl.
+// Уходит только id темы и случайный анонимный id браузера: ни ников, ни почты, ни IP в базе.
+
+function clientId() {
+    let id = store.get('themateka.client', '');
+    if (typeof id !== 'string' || !/^[a-z0-9-]{16,64}$/i.test(id)) {
+        id = globalThis.crypto?.randomUUID ? crypto.randomUUID() : Array.from({ length: 4 }, () => Math.random().toString(16).slice(2, 10)).join('-');
+        store.set('themateka.client', id);
+    }
+    return id;
+}
+
+function statsUrl(suffix = '') {
+    const base = String(state.catalog.statsApiUrl || '').replace(/\/+$/, '');
+    return base ? base + suffix : '';
+}
+
+async function loadStats() {
+    const url = statsUrl();
+    if (!url) return;
+    try {
+        const resp = await fetch(`${url}?client=${encodeURIComponent(clientId())}`, { cache: 'no-store', credentials: 'omit' });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!data || typeof data.themes !== 'object') return;
+        applyThemeStats(state.catalog.themes, data.themes, Array.isArray(data.liked) ? data.liked : []);
+        state.statsOn = true;
+        rerenderFilters();
+        renderGrid();
+    } catch {
+        /* сервер спит — счётчики просто не показываем */
+    }
+}
+
+function postStat(kind, body) {
+    const url = statsUrl(`/${kind}`);
+    if (!url) return Promise.resolve(null);
+    return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...body, clientId: clientId() }),
+        credentials: 'omit',
+        keepalive: true,
+    })
+        .then(r => (r.ok ? r.json() : null))
+        .catch(() => null);
+}
+
+function paintLike(t) {
+    document.querySelectorAll(`.like[data-theme-id="${CSS.escape(t.id)}"]`).forEach(b => {
+        b.classList.toggle('is-liked', t.stats.liked);
+        b.setAttribute('aria-pressed', String(t.stats.liked));
+        const n = b.querySelector('.like-n');
+        if (n) n.textContent = formatCount(t.stats.likes);
+    });
+}
+
+async function toggleLike(id, el) {
+    const t = themeById(id);
+    if (!t?.stats) return;
+    const want = !t.stats.liked;
+    t.stats.liked = want;
+    t.stats.likes = Math.max(0, t.stats.likes + (want ? 1 : -1));
+    paintLike(t);
+    if (want) {
+        el?.classList.remove('pop');
+        void el?.offsetWidth;
+        el?.classList.add('pop');
+    }
+    const res = await postStat('like', { themeId: id, like: want });
+    if (res && Number.isFinite(res.likes)) {
+        t.stats.likes = res.likes;
+        t.stats.liked = Boolean(res.liked);
+        paintLike(t);
+    }
+}
+
+function countDownload(id) {
+    const t = themeById(id);
+    if (!t) return;
+    void postStat('download', { themeId: id }).then(res => {
+        if (res && t.stats && Number.isFinite(res.downloads)) {
+            t.stats.downloads = res.downloads;
+            document.querySelectorAll(`.card[data-card] .like[data-theme-id="${CSS.escape(id)}"]`).forEach(b => {
+                const dl = b.parentElement?.querySelector('.dl-n');
+                if (dl) dl.textContent = `⬇ ${formatCount(res.downloads)} ${plural(res.downloads, ['скачивание', 'скачивания', 'скачиваний'])}`;
+            });
+        }
+    });
+}
+
 /* ---------- События ---------- */
 
 function themeById(id) {
@@ -419,46 +644,92 @@ document.addEventListener('click', e => {
             }
             break;
         }
-        case 'color':
-            f.color = el.getAttribute('data-color') || 'all';
-            renderFilters();
+        case 'pick-color':
+        case 'pick-style': {
+            const set = act === 'pick-color' ? state.pick.colors : state.pick.styles;
+            const v = el.getAttribute(act === 'pick-color' ? 'data-color' : 'data-style') || '';
+            if (!v) break;
+            if (set.has(v)) set.delete(v);
+            else set.add(v);
+            rerenderFilters();
             renderGrid();
             break;
-        case 'style':
-            f.style = el.getAttribute('data-style') || 'all';
-            renderFilters();
-            renderGrid();
-            break;
+        }
         case 'anim-static':
             f.animMode = f.animMode === 'static' ? 'all' : 'static';
-            renderFilters();
+            rerenderFilters();
             renderGrid();
             break;
         case 'anim-on':
             f.animMode = f.animMode === 'animated' ? 'all' : 'animated';
-            renderFilters();
+            rerenderFilters();
             renderGrid();
             break;
         case 'splash':
             f.onlySplash = !f.onlySplash;
-            renderFilters();
+            rerenderFilters();
+            renderGrid();
+            break;
+        case 'mobile':
+            f.onlyMobile = !f.onlyMobile;
+            rerenderFilters();
             renderGrid();
             break;
         case 'expand':
             f.expandSeries = !f.expandSeries;
-            renderFilters();
+            rerenderFilters();
             renderGrid();
             break;
-        case 'reset':
-            state.filters = createDefaultFilters();
-            renderFilters();
+        case 'sort':
+            f.sortBy = el.getAttribute('data-sort-id') || 'newest';
+            rerenderFilters();
             renderGrid();
             break;
+        case 'view':
+            state.view = el.getAttribute('data-view') === 'following' ? 'following' : 'all';
+            rerenderFilters();
+            renderGrid();
+            break;
+        case 'toggle-panel':
+            state.panelOpen = !state.panelOpen;
+            rerenderFilters();
+            break;
+        case 'reset': {
+            const keep = { sortBy: f.sortBy, expandSeries: f.expandSeries };
+            state.filters = { ...createDefaultFilters(), ...keep };
+            state.pick.colors.clear();
+            state.pick.styles.clear();
+            rerenderFilters();
+            renderGrid();
+            break;
+        }
         case 'author':
             f.authorId = el.getAttribute('data-author-id') || 'all';
-            renderFilters();
+            state.view = 'all';
+            rerenderFilters();
             renderGrid();
             scrollToGrid();
+            break;
+        case 'follow': {
+            const id = el.getAttribute('data-author-id') || '';
+            if (!ID_RE.test(id)) break;
+            const on = !state.following.has(id);
+            if (on) state.following.add(id);
+            else state.following.delete(id);
+            store.set('themateka.following', [...state.following]);
+            el.classList.toggle('is-on', on);
+            el.setAttribute('aria-pressed', String(on));
+            el.textContent = on ? '♥ слежу' : '♡ следить';
+            if (on) toast('Теперь его темы будут во вкладке «мои авторы» ✦');
+            rerenderFilters();
+            if (state.view === 'following') renderGrid();
+            break;
+        }
+        case 'like':
+            void toggleLike(el.getAttribute('data-theme-id') || '', el);
+            break;
+        case 'download':
+            countDownload(el.getAttribute('data-theme-id') || '');
             break;
         case 'variant': {
             const key = el.getAttribute('data-card') || '';
@@ -486,7 +757,7 @@ document.addEventListener('click', e => {
         }
         case 'ribbon-open': {
             const id = el.getAttribute('data-theme-id') || '';
-            openFromList(filterAndSortThemes(state.catalog.themes, createDefaultFilters()), id, el.getAttribute('data-frame') === 'mobile' ? 'mobile' : 'desktop');
+            openFromList(expandForLightbox(ribbonCards()), id, 'desktop');
             break;
         }
         case 'draft-color':
@@ -560,11 +831,6 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
     const t = e.target;
     if (!(t instanceof HTMLElement)) return;
-    if (t.matches('[data-sort]') && t instanceof HTMLSelectElement) {
-        state.filters.sortBy = t.value;
-        renderGrid();
-        return;
-    }
     const kind = t.getAttribute('data-file');
     if (!kind || !(t instanceof HTMLInputElement) || !t.files?.[0]) return;
     const file = t.files[0];
@@ -621,6 +887,24 @@ document.addEventListener(
 
 /* ---------- Запуск ---------- */
 
+/** Заставка уходит, когда каталог готов, но не раньше чем через ~1,6 с и не позже 3,5 с. */
+function hideSplash() {
+    const sp = document.querySelector('[data-splash]');
+    if (sp?.classList.contains('is-out')) return;
+    if (!sp || document.documentElement.classList.contains('no-splash')) {
+        sp?.remove();
+        return;
+    }
+    const wait = Math.max(0, 2000 - performance.now());
+    setTimeout(() => {
+        sp.classList.add('is-out');
+        document.documentElement.classList.add('splash-done');
+        setTimeout(() => sp.remove(), 900);
+    }, wait);
+}
+setTimeout(hideSplash, 3800);
+
+
 async function boot() {
     mountDoodles(document);
     initSketches(document);
@@ -650,6 +934,8 @@ async function boot() {
     renderGrid();
     renderAuthors();
     revealIn(document);
+    void loadStats();
+    hideSplash();
 
     // Прямая ссылка на тему: #theme=<id>&frame=mobile
     const m = /theme=([a-z0-9_-]+)/i.exec(location.hash);
