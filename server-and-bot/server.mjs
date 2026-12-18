@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 import { loadConfig } from './config.mjs';
+import { createStatsStore, readJsonBody } from './stats.mjs';
 
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -32,7 +33,7 @@ const COMPRESSIBLE_EXTS = new Set(['.html', '.css', '.js', '.mjs', '.json', '.tx
 
 function applyCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, If-None-Match, If-Modified-Since');
   res.setHeader('Access-Control-Expose-Headers', 'ETag, Last-Modified, X-Catalog-Version, Content-Length');
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
@@ -73,11 +74,11 @@ export function createGalleryServer(config, { onTelegramWebhook = null } = {}) {
   const rateMap = new Map(); // ip -> { count, resetAt }
   const startedAt = Date.now();
 
-  let cachedCatalogMeta = { version: 'unknown', count: 0, mtimeMs: 0, sourcePath: '' };
+  let cachedCatalogMeta = { version: 'unknown', count: 0, mtimeMs: 0, sourcePath: '', ids: new Set() };
 
   function invalidateCache() {
     etagCache.clear();
-    cachedCatalogMeta = { version: 'unknown', count: 0, mtimeMs: 0, sourcePath: '' };
+    cachedCatalogMeta = { version: 'unknown', count: 0, mtimeMs: 0, sourcePath: '', ids: new Set() };
   }
 
   function checkRateLimit(req) {
@@ -124,13 +125,72 @@ export function createGalleryServer(config, { onTelegramWebhook = null } = {}) {
           count: Array.isArray(doc.themes) ? doc.themes.length : 0,
           mtimeMs: st.mtimeMs,
           sourcePath: catPath,
+          ids: new Set(
+            (Array.isArray(doc.themes) ? doc.themes : [])
+              .map((t) => String(t?.id || ''))
+              .filter(Boolean),
+          ),
         };
         return cachedCatalogMeta;
       } catch {
         // try next candidate
       }
     }
-    return { version: 'empty', count: 0, mtimeMs: 0, sourcePath: '' };
+    return { version: 'empty', count: 0, mtimeMs: 0, sourcePath: '', ids: new Set() };
+  }
+
+  // Общие счётчики лайков и скачиваний (см. stats.mjs)
+  const stats =
+    config.stats?.enabled === false
+      ? null
+      : createStatsStore({
+          dataDir: dataRoot,
+          salt: config.stats?.salt || '',
+          ipActionsPerHour: config.stats?.ipActionsPerHour || 120,
+          getValidThemeIds: async () => (await readCatalogMeta()).ids || new Set(),
+        });
+
+  function clientIp(req) {
+    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+    return forwarded || req.socket?.remoteAddress || 'unknown';
+  }
+
+  function sendJson(res, status, obj) {
+    applyCorsHeaders(res);
+    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(obj));
+  }
+
+  async function handleStats(req, res, pathname, parsedUrl) {
+    if (!stats) {
+      sendJson(res, 404, { ok: false, error: 'Stats disabled' });
+      return;
+    }
+    if (pathname === '/api/stats' && (req.method === 'GET' || req.method === 'HEAD')) {
+      const client = parsedUrl.searchParams.get('client') || '';
+      const body = { ok: true, themes: await stats.summary(), liked: client ? await stats.liked(client) : [] };
+      sendJson(res, 200, body);
+      return;
+    }
+    if (req.method !== 'POST') {
+      sendJson(res, 405, { ok: false, error: 'Method Not Allowed' });
+      return;
+    }
+    let body;
+    try {
+      body = await readJsonBody(req);
+    } catch (err) {
+      sendJson(res, err.status || 400, { ok: false, error: err.message });
+      return;
+    }
+    const ip = clientIp(req);
+    const result =
+      pathname === '/api/stats/like'
+        ? await stats.like({ themeId: body.themeId, clientId: body.clientId, like: body.like !== false, ip })
+        : pathname === '/api/stats/download'
+          ? await stats.download({ themeId: body.themeId, clientId: body.clientId, ip })
+          : { ok: false, status: 404, error: 'Not Found' };
+    sendJson(res, result.ok ? 200 : result.status || 400, result);
   }
 
   async function serveStaticFile(
@@ -351,6 +411,11 @@ export function createGalleryServer(config, { onTelegramWebhook = null } = {}) {
         return;
       }
 
+      if (pathname === '/api/stats' || pathname.startsWith('/api/stats/')) {
+        await handleStats(req, res, pathname, parsedUrl);
+        return;
+      }
+
       if (req.method !== 'GET' && req.method !== 'HEAD') {
         applyCorsHeaders(res);
         res.writeHead(405, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -441,6 +506,7 @@ export function createGalleryServer(config, { onTelegramWebhook = null } = {}) {
   return {
     server,
     invalidateCache,
+    flushStats: () => stats?.flush(),
     listen: () =>
       new Promise((resolve, reject) => {
         server.once('error', reject);

@@ -72,7 +72,11 @@ export function decorateSketchShell(root) {
     // Лисичка выглядывает из-за подвала витрины
     const footer = shell.querySelector('.sttg-footer-bar');
     if (footer && !footer.querySelector('.sttg-sk-peek')) {
-        footer.insertAdjacentHTML('afterbegin', `<img class="sttg-sk-peek" src="${ART_BASE}mascot-peek.webp" alt="" loading="lazy" decoding="async" />`);
+        // лисичка лежит лапками на стопке скетчбуков — опора нарисована, а не висит в воздухе
+        footer.insertAdjacentHTML(
+            'afterbegin',
+            `<span class="sttg-sk-peek" aria-hidden="true"><span class="sttg-sk-books">${doodle('books', 'ext-foot')}</span><img src="${ART_BASE}mascot-peek.webp" alt="" loading="lazy" decoding="async" /></span>`
+        );
     }
 
     // Пустой результат: дремлющий лисёнок вместо лупы

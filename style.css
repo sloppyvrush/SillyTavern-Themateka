@@ -2446,6 +2446,9 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
 .sttg-shell .fill-plum { fill: #5d4466; opacity: 0.9; }
 .sttg-shell .fill-dusty { fill: #c58b98; opacity: 0.9; }
 .sttg-shell .fill-glass { fill: rgba(184, 212, 234, 0.12); }
+.sttg-shell .fill-plum-hi { fill: #8a7590; opacity: 0.92; }
+.sttg-shell .fill-plum-solid { fill: #54405d; }
+.sttg-shell .fill-hole { fill: #160f19; }
 .sttg-shell .fill-wing { fill: rgba(233, 243, 255, 0.5); }
 .sttg-shell .soft { opacity: 0.55; }
 
@@ -2521,15 +2524,36 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
 }
 
 .sttg-shell[data-sttg-skin="sketch"] .sttg-brand-pill {
+    align-self: flex-end;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 7px;
     padding: 0;
     border: 0;
     background: none;
+    font-family: var(--sttg-font-sans) !important;
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.32em;
+    text-transform: uppercase;
+    color: rgba(242, 167, 189, 0.8);
+    transform: none;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-brand-pill::before {
+    content: '';
+    width: 16px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(242, 167, 189, 0.7));
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-like-btn,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-dl-count {
     font-family: var(--sttg-font-hand) !important;
-    font-size: 20px;
-    font-weight: 500;
-    letter-spacing: 0;
-    color: #f2a7bd;
-    transform: rotate(-6deg) translateY(6px);
+    font-size: 18px !important;
+    font-weight: 600;
+    line-height: 1;
 }
 
 .sttg-shell[data-sttg-skin="sketch"] .sttg-brand-journal {
@@ -3227,13 +3251,33 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
 }
 
 .sttg-sk-peek {
+    --pw: 150px;
     position: absolute;
     right: 8%;
-    bottom: calc(100% - 4px);
-    width: 150px;
+    /* низ стопки книг стоит на верхней линии подвала */
+    bottom: calc(100% + var(--pw) * 0.15 - 3px);
+    width: var(--pw);
     pointer-events: none;
-    -webkit-mask-image: linear-gradient(180deg, #000 85%, transparent 100%);
-    mask-image: linear-gradient(180deg, #000 85%, transparent 100%);
+}
+
+.sttg-sk-peek img {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+}
+
+.sttg-sk-books {
+    position: absolute;
+    z-index: 0;
+    left: -7%;
+    width: 114%;
+    top: calc(var(--pw) * 319 / 560 - var(--pw) * 1.14 * 26 / 560);
+    filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.45));
+}
+
+.sttg-sk-books .dd {
+    height: auto;
 }
 
 .sttg-shell[data-sttg-skin="sketch"] .sttg-footer-brand {
@@ -3308,4 +3352,49 @@ body #sttgModalBackdrop .sttg-shell[data-sttg-skin="sketch"] textarea.sttg-texta
     font-size: 17px !important;
     color: #ab9ca6 !important;
     text-transform: lowercase !important;
+}
+
+/* ---------- Общие счётчики: ♥ лайки и ⬇ скачивания ---------- */
+.sttg-stats-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--sttg-font-mono) !important;
+    font-size: 12px;
+}
+
+.sttg-like-btn {
+    all: unset;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    color: var(--sttg-muted);
+    transition: color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+}
+
+.sttg-like-btn:hover { color: #eb5e91; background: rgba(235, 94, 145, 0.1); }
+.sttg-like-btn:focus-visible { outline: 2px dashed #eb5e91; outline-offset: 2px; }
+.sttg-like-btn.is-liked { color: #eb5e91; }
+.sttg-like-btn.is-liked:active { transform: scale(0.92); }
+.sttg-dl-count { color: var(--sttg-muted); }
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-stats-group {
+    font-family: var(--sttg-font-hand) !important;
+    font-size: 17px;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-like-btn {
+    color: #ab9ca6;
+    border-radius: 46% 54% 50% 50% / 55% 45% 55% 45%;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-like-btn.is-liked,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-like-btn:hover { color: #f08fb3; }
+.sttg-shell[data-sttg-skin="sketch"] .sttg-dl-count { color: #ab9ca6; }
+
+@media (max-width: 520px) {
+    .sttg-card-ledger-row { flex-wrap: wrap; gap: 6px 12px; }
 }

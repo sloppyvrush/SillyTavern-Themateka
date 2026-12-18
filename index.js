@@ -17,6 +17,7 @@ import {
     buildCreatorThemePack,
     renderThemeCardHtml,
     renderFullShowcaseHtml,
+    applyThemeStats,
 } from './src/catalog-core.js';
 import {
     getStContext,
@@ -55,6 +56,7 @@ function defaultSettings() {
 }
 
 let catalogData = null;
+let statsBusy = false;
 let isOpen = false;
 let busyInstalling = false;
 let stateHydrated = false;
@@ -249,6 +251,7 @@ async function loadCatalog(showToastOnManual = false) {
             const raw = await resp.json();
             const baseDir = url.includes('/') ? url.slice(0, url.lastIndexOf('/') + 1) : LOCAL_SITE_DIR;
             catalogData = normalizeCatalog(raw, baseDir, { allowLocalHttp: true });
+            refreshThemeStats();
             syncDetectedLocalStThemes();
             updateUnreadBadges();
             if (showToastOnManual) {
@@ -323,6 +326,87 @@ function maybeNotifyStartupNewThemes() {
 // УСТАНОВКА И ПРИМЕНЕНИЕ ТЕМ И ОБОЕВ В SILLYTAVERN
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// ОБЩИЕ СЧЁТЧИКИ ЛАЙКОВ И СКАЧИВАНИЙ
+// Сервер: server-and-bot (GET /api/stats, POST /api/stats/like|download).
+// Отправляется только id темы и случайный анонимный clientId — без ника, без IP-логов.
+// ---------------------------------------------------------------------------
+
+function getStatsClientId() {
+    const s = ensureSettingsObject();
+    if (typeof s.statsClientId !== 'string' || !/^[a-z0-9-]{16,64}$/i.test(s.statsClientId)) {
+        const rnd = globalThis.crypto?.randomUUID
+            ? globalThis.crypto.randomUUID()
+            : Array.from({ length: 4 }, () => Math.random().toString(16).slice(2, 10)).join('-');
+        s.statsClientId = rnd;
+        saveSettings();
+    }
+    return s.statsClientId;
+}
+
+function statsEndpoint(suffix = '') {
+    const base = String(catalogData?.statsApiUrl || '').replace(/\/+$/, '');
+    return base ? `${base}${suffix}` : '';
+}
+
+function statsFetchOptions(extra = {}) {
+    const opts = { cache: 'no-store', credentials: 'omit', ...extra };
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        opts.signal = AbortSignal.timeout(5000);
+    }
+    return opts;
+}
+
+async function refreshThemeStats() {
+    const url = statsEndpoint();
+    if (!url || statsBusy || !catalogData) return;
+    statsBusy = true;
+    try {
+        const resp = await fetch(`${url}?client=${encodeURIComponent(getStatsClientId())}`, statsFetchOptions());
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (data && typeof data.themes === 'object') {
+            applyThemeStats(catalogData.themes, data.themes, Array.isArray(data.liked) ? data.liked : []);
+            if (isOpen) renderModal();
+        }
+    } catch (err) {
+        console.debug('[Тематека] Счётчики недоступны:', err?.message || err);
+    } finally {
+        statsBusy = false;
+    }
+}
+
+async function postThemeStat(kind, body) {
+    const url = statsEndpoint(`/${kind}`);
+    if (!url) return null;
+    try {
+        const resp = await fetch(url, statsFetchOptions({
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...body, clientId: getStatsClientId() }),
+        }));
+        if (!resp.ok) return null;
+        return await resp.json();
+    } catch {
+        return null;
+    }
+}
+
+async function toggleThemeLike(themeId) {
+    const theme = catalogData?.themes.find(t => t.id === themeId);
+    if (!theme?.stats) return;
+    const want = !theme.stats.liked;
+    theme.stats.liked = want;
+    theme.stats.likes = Math.max(0, theme.stats.likes + (want ? 1 : -1));
+    renderModal();
+    const res = await postThemeStat('like', { themeId, like: want });
+    if (res && Number.isFinite(res.likes)) {
+        theme.stats.likes = res.likes;
+        theme.stats.liked = Boolean(res.liked);
+        renderModal();
+    }
+}
+
 async function handleInstallOrApplyTheme(themeId, forceInstall = false) {
     if (busyInstalling || !catalogData) return;
     const theme = catalogData.themes.find(t => t.id === themeId);
@@ -345,6 +429,12 @@ async function handleInstallOrApplyTheme(themeId, forceInstall = false) {
             await installAndApplyStTheme(rawJson, {
                 fallbackName: theme.stThemeName || theme.title,
                 forceUpdate: forceInstall,
+            });
+            postThemeStat('download', { themeId: theme.id }).then(res => {
+                if (res && theme.stats && Number.isFinite(res.downloads)) {
+                    theme.stats.downloads = res.downloads;
+                    if (isOpen) renderModal();
+                }
             });
         }
 
@@ -683,6 +773,11 @@ async function onModalClick(e) {
             uiState.detailFrame = actEl.getAttribute('data-frame') === 'mobile' ? 'mobile' : 'desktop';
             renderModal();
             break;
+
+        case 'like': {
+            await toggleThemeLike(actEl.getAttribute('data-theme-id') || '');
+            break;
+        }
 
         case 'install-theme': {
             const themeId = actEl.getAttribute('data-theme-id') || '';

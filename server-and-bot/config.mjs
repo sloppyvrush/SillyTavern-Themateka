@@ -207,6 +207,11 @@ export function loadConfig(overrides = {}) {
       remoteUrl: gitRemoteUrl,
       workDir: path.join(dataDir, 'git-mirror'),
     },
+    stats: {
+      enabled: toBool(env.STATS_ENABLED, true),
+      salt: isPlaceholder(env.STATS_SALT) ? '' : String(env.STATS_SALT || '').trim(),
+      ipActionsPerHour: toInt(env.STATS_IP_ACTIONS_PER_HOUR, 120),
+    },
     limits: {
       maxThemeJsonBytes: toInt(env.MAX_THEME_JSON_BYTES, 5 * 1024 * 1024),
       maxPreviewBytes: toInt(env.MAX_PREVIEW_BYTES, 5 * 1024 * 1024),

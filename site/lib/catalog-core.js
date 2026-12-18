@@ -38,10 +38,40 @@ export const COLOR_LABELS = Object.fromEntries(COLOR_FILTERS.map(c => [c.id, c.l
 
 export const SORT_OPTIONS = [
     { id: 'newest', label: 'Сначала новые' },
+    { id: 'popular', label: 'Популярные (скачивания)' },
+    { id: 'loved', label: 'Любимые (лайки)' },
     { id: 'series', label: 'По сериям' },
     { id: 'author', label: 'По авторам' },
     { id: 'title', label: 'По названию' },
 ];
+
+/**
+ * Приклеивает к темам общие счётчики лайков и скачиваний (ответ GET /api/stats).
+ * Значения приводятся к неотрицательным целым; лишние ключи игнорируются.
+ * @param {any[]} themes
+ * @param {Record<string, {likes?: number, downloads?: number}>} statsMap
+ * @param {Iterable<string>} [likedIds]
+ */
+export function applyThemeStats(themes, statsMap, likedIds = []) {
+    const liked = new Set(likedIds);
+    const toCount = v => {
+        const n = Math.floor(Number(v));
+        return Number.isFinite(n) && n > 0 ? Math.min(n, 1e9) : 0;
+    };
+    for (const t of Array.isArray(themes) ? themes : []) {
+        const src = statsMap && Object.prototype.hasOwnProperty.call(statsMap, t.id) ? statsMap[t.id] : null;
+        t.stats = { likes: toCount(src?.likes), downloads: toCount(src?.downloads), liked: liked.has(t.id) };
+    }
+    return themes;
+}
+
+/** Короткая запись числа: 1234 → «1,2k». */
+export function formatCount(n) {
+    const v = Number(n) || 0;
+    if (v < 1000) return String(v);
+    if (v < 1e6) return `${(v / 1000).toFixed(v < 10000 ? 1 : 0).replace('.', ',')}k`;
+    return `${(v / 1e6).toFixed(1).replace('.', ',')}M`;
+}
 
 /**
  * Объединяет базовые 12 категорий стилей с любыми новыми категориями из catalog.categories[]
@@ -252,6 +282,11 @@ export function filterAndSortThemes(themes, filters, extra = {}) {
             const cmp = sa.localeCompare(sb, 'ru');
             if (cmp !== 0) return cmp;
             return (a.series?.order || 0) - (b.series?.order || 0);
+        }
+        if (sortBy === 'popular' || sortBy === 'loved') {
+            const key = sortBy === 'popular' ? 'downloads' : 'likes';
+            const diff = (Number(b.stats?.[key]) || 0) - (Number(a.stats?.[key]) || 0);
+            if (diff !== 0) return diff;
         }
         // newest по умолчанию
         const da = Date.parse(a.publishedAt || '') || 0;
@@ -656,6 +691,14 @@ export function renderThemeCardHtml(card, state, styleLabels = STYLE_LABELS) {
                         <span class="sttg-meta-caption">ПАЛИТРА</span>
                         <div class="sttg-palette-dots">${paletteDotsHtml}</div>
                     </div>
+                    ${
+                        theme.stats
+                            ? `<div class="sttg-stats-group">
+                        <button type="button" class="sttg-like-btn${theme.stats.liked ? ' is-liked' : ''}" data-sttg-act="like" data-theme-id="${escapeHtml(theme.id)}" aria-pressed="${theme.stats.liked ? 'true' : 'false'}" title="${theme.stats.liked ? 'Убрать лайк' : 'Нравится'}">♥ <span>${escapeHtml(formatCount(theme.stats.likes))}</span></button>
+                        <span class="sttg-dl-count" title="Скачиваний">⬇ ${escapeHtml(formatCount(theme.stats.downloads))}</span>
+                    </div>`
+                            : ''
+                    }
                     <div class="sttg-size-group">
                         <span class="sttg-meta-caption">ПАКЕТ</span>
                         <span class="sttg-meta-val">${escapeHtml(formatByteSize(theme.files?.sizeBytes || 0))}</span>
@@ -1193,7 +1236,7 @@ export function renderBrowseTabHtml(catalog, state, isWhatsNewTab = false) {
 
             <div class="sttg-sort-group">
                 <select class="sttg-select" data-sttg-act="change-sort" aria-label="Сортировка">
-                    ${SORT_OPTIONS.map(o => `<option value="${escapeHtml(o.id)}" ${filters.sortBy === o.id ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+                    ${SORT_OPTIONS.filter(o => catalog?.statsApiUrl || (o.id !== 'popular' && o.id !== 'loved')).map(o => `<option value="${escapeHtml(o.id)}" ${filters.sortBy === o.id ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
                 </select>
                 <button type="button"
                         class="sttg-btn sttg-btn-ghost sttg-expand-toggle${filters.expandSeries ? ' is-on' : ''}"

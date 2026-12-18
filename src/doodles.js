@@ -112,10 +112,109 @@ const DRAW = {
         return wrap('0 0 120 124', `${glow}${P(fill, 'fill-glass')}${beetle}${glass}${lid}${shine}${ribbon}`, 'dd-jar');
     },
     envelope(r) {
-        const box = [[14, 34], [106, 34], [106, 96], [14, 96]];
-        const flap = [line(14, 36, 60, 70, r, { amp: 0.8 }), line(60, 70, 106, 36, r, { amp: 0.8 }), line(14, 94, 48, 62, r, { amp: 0.6, over: 2 }), line(106, 94, 72, 62, r, { amp: 0.6, over: 2 })];
-        const seal = `${P(blob(60, 70, 11, 10, r, 0.14, 9), 'fill-rose')}${P(ellipse(60, 70, 7, 6.5, r, { turns: 1.05, steps: 9 }), 'st thin plum-ink')}`;
-        return wrap('0 0 120 120', `${P(fillPoly(box, r, 3, 3), 'fill-plum')}${poly(box, r).map(d => P(d, 'st')).join('')}${flap.map(d => P(d, 'st')).join('')}${seal}`);
+        // Аккуратный конверт: ровный прямоугольник, клапан до центра, боковые сгибы
+        // упираются в край клапана, а не торчат мимо. Карандаш мягкий — amp низкий.
+        const L = 14, R = 106, T = 32, B = 94, cx = 60, cy = 68;
+        const soft = { amp: 0.45, over: 1.2 };
+        const box = [[L, T], [R, T], [R, B], [L, B]];
+        const edges = box.map((a, i) => {
+            const b = box[(i + 1) % 4];
+            return line(a[0], a[1], b[0], b[1], r, soft);
+        });
+        // точка, где линия от нижнего угла к центру встречает край клапана
+        const meet = (ax, ay, fx, fy) => {
+            // клапан: от (fx,fy) к (cx,cy); сгиб: от (ax,ay) к (cx, cy - 8)
+            const tx = cx, ty = cy - 8;
+            const d1x = cx - fx, d1y = cy - fy, d2x = tx - ax, d2y = ty - ay;
+            const den = d1x * d2y - d1y * d2x || 1;
+            const t = ((ax - fx) * d2y - (ay - fy) * d2x) / den;
+            return [fx + d1x * t, fy + d1y * t];
+        };
+        const mL = meet(L, B, L, T);
+        const mR = meet(R, B, R, T);
+        const flapFill = `M${L + 1} ${T + 1} L${cx} ${cy} L${R - 1} ${T + 1} Z`;
+        const folds = [
+            line(L + 1, T + 1, cx, cy, r, soft),
+            line(cx, cy, R - 1, T + 1, r, soft),
+            line(L + 1, B - 1, mL[0], mL[1], r, { amp: 0.35, over: 0.4 }),
+            line(R - 1, B - 1, mR[0], mR[1], r, { amp: 0.35, over: 0.4 }),
+        ];
+        const seal = `${P(blob(cx, cy - 1, 10.5, 9.5, r, 0.1, 10), 'fill-rose')}${P(ellipse(cx, cy - 1, 6.2, 5.8, r, { turns: 1.03, steps: 10 }), 'st thin plum-ink')}`;
+        return wrap(
+            '0 0 120 120',
+            `${P(fillPoly(box, r, 2.5, 2.5, 0.6), 'fill-plum')}${P(flapFill, 'fill-plum-hi')}${edges.map(d => P(d, 'st')).join('')}${folds.map(d => P(d, 'st')).join('')}${seal}`
+        );
+    },
+    key(r) {
+        // Старинный ключик: ушко-кольцо сверху (за него он и висит), стержень, бородка.
+        const bow = `${P(ellipse(60, 30, 17, 17, r, { turns: 1.04, steps: 12 }), 'st')}${P(ellipse(60, 30, 8, 8, r, { turns: 1.02, steps: 10 }), 'st thin')}`;
+        const bowFill = P(blob(61.5, 31.5, 16, 16, r, 0.04, 12), 'fill-rose');
+        const hole = P(blob(60, 30, 7.4, 7.4, r, 0.04, 10), 'fill-hole');
+        const collar = `${P(line(52, 52, 68, 52, r, { amp: 0.3, over: 0.6 }), 'st')}${P(line(53, 57, 67, 57, r, { amp: 0.3, over: 0.6 }), 'st')}`;
+        const shaftFill = `M56.5 47 L64.5 47 L64.5 106 L56.5 106 Z`;
+        const shaft = `${P(line(56, 47, 56, 106, r, { amp: 0.4, over: 0.8 }), 'st')}${P(line(64, 47, 64, 100, r, { amp: 0.4, over: 0.8 }), 'st')}`;
+        const bit = [[64, 82], [82, 82], [82, 90], [75, 90], [75, 95], [82, 95], [82, 106], [56, 106]];
+        const bitFill = P(fillPoly([[64, 82], [82, 82], [82, 106], [64, 106]], r, 1.5, 1.5, 0.5), 'fill-pearl');
+        const bitLines = bit.slice(0, -1).map((a, i) => P(line(a[0], a[1], bit[i + 1][0], bit[i + 1][1], r, { amp: 0.3, over: 0.6 }), 'st')).join('');
+        const glint = P(curve([[48, 22], [46, 28], [47, 34]], r, 0.3), 'st thin pearl-ink');
+        return wrap('0 0 120 120', `${bowFill}${hole}${P(shaftFill, 'fill-rose')}${bitFill}${bow}${collar}${shaft}${bitLines}${glint}`);
+    },
+    books(r) {
+        // Стопка скетчбуков, на которую опирается лисичка в подвале. viewBox совпадает
+        // по ширине с mascot-peek (560): линия среза лисички ложится на y = 22.
+        const soft = { amp: 0.7, over: 2 };
+        const quad = (pts, fill) => `${P(fillPoly(pts, r, 2, 2, 0.6), fill)}${pts.map((a, i) => P(line(a[0], a[1], pts[(i + 1) % pts.length][0], pts[(i + 1) % pts.length][1], r, soft), 'st')).join('')}`;
+        let out = '';
+        // нижняя книга
+        out += quad([[40, 120], [536, 116], [540, 168], [36, 172]], 'fill-dusty');
+        for (let k = 0; k < 4; k++) out += P(line(330, 128 + k * 9, 528, 126 + k * 9, r, { amp: 0.4, over: 1 }), 'st thin faint');
+        out += P(line(36, 122, 534, 116, r, soft), 'st');
+        // средняя книга, чуть сдвинута
+        out += quad([[18, 64], [512, 60], [516, 118], [22, 122]], 'fill-ice');
+        for (let k = 0; k < 5; k++) out += P(line(300, 72 + k * 9, 506, 69 + k * 9, r, { amp: 0.4, over: 1 }), 'st thin faint');
+        out += P(curve([[66, 64], [64, 92], [68, 121]], r, 0.6), 'st thin');
+        // верхняя книга: верхняя крышка (вид сверху) + передний срез
+        out += quad([[78, 2], [492, 0], [524, 22], [44, 24]], 'fill-plum');
+        out += quad([[44, 24], [524, 22], [522, 62], [46, 64]], 'fill-plum-hi');
+        for (let k = 0; k < 3; k++) out += P(line(420, 32 + k * 9, 514, 31 + k * 9, r, { amp: 0.3, over: 1 }), 'st thin faint');
+        // ленточка-закладка и наклейка-звёздочка
+        out += P(`M470 60 L486 60 L486 104 L478 96 L470 104 Z`, 'fill-rose') + P(curve([[470, 60], [471, 82], [470, 104]], r, 0.4), 'st thin') + P(curve([[486, 60], [487, 82], [486, 104]], r, 0.4), 'st thin');
+        const sp = starPoints(96, 42, 11, 3.5, 0.1);
+        out += P(fillPoly(sp, r, 0, 0, 0.3), 'fill-pearl');
+        return wrap('0 -4 560 182', out, 'dd-books');
+    },
+    letter(r) {
+        // Натюрморт для «Прислать тему»: открытый конверт, из него торчит лист с мини-темой,
+        // марка с луной, сургуч. Линии мягкие и ровные.
+        const soft = { amp: 0.5, over: 1.5 };
+        const edge = pts => pts.map((a, i) => P(line(a[0], a[1], pts[(i + 1) % pts.length][0], pts[(i + 1) % pts.length][1], r, soft), 'st')).join('');
+        const L = 30, R = 230, T = 96, B = 206;
+        let out = '';
+        // задняя стенка и открытый клапан
+        const back = [[L, T], [R, T], [R, B], [L, B]];
+        out += P(fillPoly(back, r, 3, 3, 0.6), 'fill-plum');
+        const flap = [[L, T], [130, 34], [R, T]];
+        out += P(fillPoly(flap, r, 2, 2, 0.6), 'fill-plum-hi') + P(line(L, T, 130, 34, r, soft), 'st') + P(line(130, 34, R, T, r, soft), 'st');
+        // лист с мини-превью темы
+        const sheet = [[58, 54], [196, 50], [200, 170], [62, 174]];
+        out += P(fillPoly(sheet, r, 2, 2, 0.5), 'fill-pearl') + edge(sheet);
+        out += P(fillPoly([[72, 66], [184, 63], [186, 112], [74, 115]], r, 0, 0, 0.3), 'fill-ice soft') + edge([[72, 66], [184, 63], [186, 112], [74, 115]]).replace(/class="st"/g, 'class="st thin"');
+        out += P(blob(92, 86, 9, 9, r, 0.08, 9), 'fill-rose');
+        for (let k = 0; k < 3; k++) out += P(line(108, 78 + k * 9, 176 - k * 14, 77 + k * 9, r, { amp: 0.3, over: 0.6 }), 'st thin');
+        for (let k = 0; k < 3; k++) out += P(line(76, 126 + k * 10, 186 - k * 22, 124 + k * 10, r, { amp: 0.3, over: 0.6 }), 'st thin faint');
+        // передний карман конверта
+        const pocket = `M${L} ${T + 4} L130 150 L${R} ${T + 4} L${R} ${B} L${L} ${B} Z`;
+        out += P(pocket, 'fill-plum-solid') + P(line(L + 1, T + 3, 130, 150, r, soft), 'st') + P(line(130, 150, R - 1, T + 3, r, soft), 'st') + edge(back).replace(/class="st"/g, 'class="st"');
+        out += P(line(L + 2, B - 2, 98, 132, r, { amp: 0.35, over: 0.4 }), 'st thin') + P(line(R - 2, B - 2, 162, 132, r, { amp: 0.35, over: 0.4 }), 'st thin');
+        // сургуч
+        out += P(blob(130, 150, 15, 14, r, 0.1, 11), 'fill-rose') + P(ellipse(130, 150, 9, 8.5, r, { turns: 1.03, steps: 10 }), 'st thin plum-ink');
+        // марка с луной
+        const stamp = [[184, 170], [216, 168], [218, 198], [186, 200]];
+        out += P(fillPoly(stamp, r, 1.5, 1.5, 0.4), 'fill-ice') + edge(stamp).replace(/class="st"/g, 'class="st thin"');
+        out += P(blob(200, 184, 7, 7, r, 0.05, 9), 'fill-pearl') + P(blob(203.5, 182, 5.6, 5.6, r, 0.05, 9), 'fill-ice');
+        // искорки
+        out += P(fillPoly(starPoints(36, 46, 10, 2.6, 0), r, 0, 0, 0.3), 'fill-pearl') + P(fillPoly(starPoints(236, 64, 7, 2, 0.2), r, 0, 0, 0.3), 'fill-rose');
+        return wrap('0 20 260 196', out, 'dd-letter');
     },
     swatch(r) {
         const fills = ['fill-plum', 'fill-ice', 'fill-pearl', 'fill-dusty', 'fill-rose'];

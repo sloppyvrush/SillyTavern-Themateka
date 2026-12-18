@@ -36,6 +36,9 @@ import {
     groupThemesIntoCards,
     buildCreatorThemePack,
     renderFullShowcaseHtml,
+    renderThemeCardHtml,
+    applyThemeStats,
+    formatCount,
 } from '../src/catalog-core.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -436,8 +439,8 @@ test('11. Полное отсутствие упоминаний FPS / fpsRating
 
     assert.deepEqual(
         SORT_OPTIONS.map(o => o.id),
-        ['newest', 'series', 'author', 'title'],
-        'Сортировки должны быть: newest, series, author, title (без fps)'
+        ['newest', 'popular', 'loved', 'series', 'author', 'title'],
+        'Сортировки должны быть: newest, popular, loved, series, author, title (без fps)'
     );
     assert.equal(SORT_OPTIONS.some(o => /fps/i.test(o.id) || /fps/i.test(o.label)), false);
 
@@ -635,6 +638,39 @@ test('13. 12 базовых категорий + динамическое под
     assert.equal(pack.meta.suggestedCategory, 'Нуар / Детектив');
     assert.deepEqual(pack.meta.styles, ['gothic', 'noir-detective']);
     assert.equal('fpsRating' in pack.meta.features, false);
+});
+
+test('14. Лайки и скачивания: безопасный statsApiUrl, очистка чисел, сортировки «популярные/любимые» и кнопка лайка в карточке', () => {
+    const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8'));
+    const evil = normalizeCatalog({ ...raw, statsApiUrl: 'javascript:alert(1)' }, './');
+    assert.equal(evil.statsApiUrl, '', 'javascript: в statsApiUrl отбрасывается');
+    const good = normalizeCatalog({ ...raw, statsApiUrl: 'https://example.org/api/stats' }, './');
+    assert.equal(good.statsApiUrl, 'https://example.org/api/stats');
+
+    const themes = good.themes.slice(0, 3);
+    applyThemeStats(themes, {
+        [themes[0].id]: { likes: 2, downloads: 50 },
+        [themes[1].id]: { likes: '9', downloads: -5 },
+        [themes[2].id]: { likes: 'NaN<script>', downloads: 1e20 },
+        __proto__: { likes: 999 },
+    }, [themes[1].id]);
+    assert.deepEqual(themes[0].stats, { likes: 2, downloads: 50, liked: false });
+    assert.deepEqual(themes[1].stats, { likes: 9, downloads: 0, liked: true });
+    assert.equal(themes[2].stats.likes, 0);
+    assert.equal(themes[2].stats.downloads, 1e9);
+
+    const base = { ...createDefaultFilters() };
+    const byPopular = filterAndSortThemes(themes, { ...base, sortBy: 'popular' }).map(t => t.id);
+    assert.equal(byPopular[0], themes[2].id);
+    const byLoved = filterAndSortThemes(themes, { ...base, sortBy: 'loved' }).map(t => t.id);
+    assert.equal(byLoved[0], themes[1].id);
+    assert.equal(formatCount(1234), '1,2k');
+
+    const cards = groupThemesIntoCards([themes[1]], { allCatalogThemes: good.themes, expandSeries: true, activeColor: 'all', selectedVariantBySeries: {} });
+    const html = renderThemeCardHtml(cards[0], { mode: 'st', installedMap: {}, cardFrameMap: {}, activeStThemeName: '', seenIds: new Set(), subscribedAuthors: new Set(), filters: createDefaultFilters() });
+    assert.ok(html.includes('data-sttg-act="like"'));
+    assert.ok(html.includes('is-liked'));
+    assert.ok(!html.includes('<script>'));
 });
 
 console.log(`\nВСЕ ТЕСТЫ ПРОЙДЕНЫ УСПЕШНО: ${passed}/${passed}!`);

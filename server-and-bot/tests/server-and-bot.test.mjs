@@ -1927,3 +1927,64 @@ test('UX бота: кнопка «⬅ Назад» с сохранением ч�
     await fsp.rm(tmpRoot, { recursive: true, force: true });
   }
 });
+
+test('stats: лайки и скачивания — только темы из каталога, один лайк на clientId, скачивание раз в сутки, без хранения IP и clientId в открытом виде', async () => {
+  const tmpRoot = await fsp.mkdtemp(path.join(os.tmpdir(), 'sttg-stats-'));
+  const siteDir = path.join(tmpRoot, 'site');
+  const dataDir = path.join(tmpRoot, 'data');
+  await fsp.mkdir(siteDir, { recursive: true });
+  await fsp.writeFile(path.join(siteDir, 'index.html'), '<!doctype html>', 'utf8');
+  await fsp.writeFile(
+    path.join(siteDir, 'catalog.json'),
+    JSON.stringify({ schemaVersion: 1, catalogVersion: '1', themes: [{ id: 'demo-a' }, { id: 'demo-b' }] }),
+    'utf8',
+  );
+  const config = loadConfig({ HOST: '127.0.0.1', PORT: '0', SITE_DIR: siteDir, DATA_DIR: dataDir, TELEGRAM_ENABLED: 'false', STATS_SALT: 'test-salt' });
+  config.port = 0;
+  const srv = createGalleryServer(config);
+  const addr = await srv.listen();
+  const base = `http://127.0.0.1:${addr.port}`;
+  const post = (p, body) =>
+    fetch(`${base}${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  const clientA = '6a1f0c2e-1111-4a2b-9c3d-aaaaaaaaaaaa';
+  const clientB = '6a1f0c2e-2222-4a2b-9c3d-bbbbbbbbbbbb';
+  try {
+    const pre = await fetch(`${base}/api/stats`, { method: 'OPTIONS' });
+    assert.equal(pre.status, 204);
+    assert.match(pre.headers.get('access-control-allow-methods') || '', /POST/);
+
+    const empty = await (await fetch(`${base}/api/stats`)).json();
+    assert.deepEqual(empty.themes, { 'demo-a': { likes: 0, downloads: 0 }, 'demo-b': { likes: 0, downloads: 0 } });
+
+    let r = await (await post('/api/stats/like', { themeId: 'demo-a', clientId: clientA })).json();
+    assert.equal(r.likes, 1);
+    r = await (await post('/api/stats/like', { themeId: 'demo-a', clientId: clientA })).json();
+    assert.equal(r.likes, 1, 'повторный лайк того же clientId не накручивает');
+    r = await (await post('/api/stats/like', { themeId: 'demo-a', clientId: clientB })).json();
+    assert.equal(r.likes, 2);
+    r = await (await post('/api/stats/like', { themeId: 'demo-a', clientId: clientB, like: false })).json();
+    assert.equal(r.likes, 1, 'лайк можно снять');
+
+    r = await (await post('/api/stats/download', { themeId: 'demo-b', clientId: clientA })).json();
+    r = await (await post('/api/stats/download', { themeId: 'demo-b', clientId: clientA })).json();
+    assert.equal(r.downloads, 1, 'скачивание считается раз в сутки на клиента');
+
+    assert.equal((await post('/api/stats/like', { themeId: 'nope', clientId: clientA })).status, 400);
+    assert.equal((await post('/api/stats/like', { themeId: 'demo-a', clientId: 'x' })).status, 400);
+    assert.equal((await post('/api/stats/like', { themeId: '<script>', clientId: clientA })).status, 400);
+    const big = await fetch(`${base}/api/stats/like`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: 'x'.repeat(5000) }).catch(() => ({ status: 413 }));
+    assert.ok([400, 413].includes(big.status));
+
+    const mine = await (await fetch(`${base}/api/stats?client=${clientA}`)).json();
+    assert.deepEqual(mine.liked, ['demo-a']);
+    assert.deepEqual(mine.themes['demo-a'], { likes: 1, downloads: 0 });
+
+    await srv.flushStats();
+    const onDisk = await fsp.readFile(path.join(dataDir, 'stats.json'), 'utf8');
+    assert.ok(!onDisk.includes(clientA), 'clientId не хранится в открытом виде');
+    assert.ok(!onDisk.includes('127.0.0.1'), 'IP не сохраняется');
+  } finally {
+    await srv.close();
+    await fsp.rm(tmpRoot, { recursive: true, force: true });
+  }
+});

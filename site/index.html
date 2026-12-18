@@ -10,8 +10,23 @@
     <link rel="stylesheet" href="./fonts/fonts.css" />
     <link rel="stylesheet" href="./fonts/night.css" />
     <link rel="stylesheet" href="./styles.css" />
+    <script src="./js/splash-gate.js"></script>
 </head>
 <body>
+    <div class="splash" data-splash aria-hidden="true">
+        <div class="splash-in">
+            <svg class="splash-moon" viewBox="0 0 120 120">
+                <path class="sp-fill" d="M88 26 A40 40 0 1 0 92 94 A32 32 0 1 1 88 26 Z" />
+                <path class="sp-line" pathLength="1" d="M87 25 C 52 8, 14 34, 18 68 C 22 100, 62 116, 93 93" />
+                <path class="sp-line sp-l2" pathLength="1" d="M88 27 C 62 38, 58 78, 92 94" />
+            </svg>
+            <div class="splash-word">Тематека</div>
+            <svg class="splash-under" viewBox="0 0 300 16" preserveAspectRatio="none"><path class="sp-line" pathLength="1" d="M4 9 C 40 3, 70 13, 104 8 S 170 4, 206 10 S 268 12, 296 6" /></svg>
+            <div class="splash-sub">themateka · архив тем</div>
+            <div class="splash-note hand">открываю альбом<span class="sp-dots"><i>.</i><i>.</i><i>.</i></span></div>
+        </div>
+        <span class="splash-star s1">✦</span><span class="splash-star s2">✧</span><span class="splash-star s3">✦</span>
+    </div>
     <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
             <radialGradient id="ddGlow">
@@ -34,27 +49,25 @@
         <canvas id="dust"></canvas>
     </div>
 
-    <aside class="side side-left" data-art-host aria-hidden="true">
-        <img alt="" class="side-persona" data-art="persona-side-left" />
+    <aside class="side side-left" aria-hidden="true">
         <div class="side-fallback">
-            <div class="charm" style="--len:150px; --d:0s"><span class="thread"></span><span data-doodle="moon" data-seed="side1"></span></div>
-            <div class="charm charm-sm" style="--len:290px; --d:-1.4s"><span class="thread"></span><span data-doodle="star" data-seed="side2"></span></div>
-            <div class="charm" style="--len:400px; --d:-2.6s"><span class="thread"></span><span data-doodle="jar" data-seed="side3"></span></div>
+            <div class="charm" style="--len:150px; --d:0s; --w:78px; --ax:0.483; --ay:0.133"><span class="thread"></span><span class="hook"></span><span data-doodle="moon" data-seed="side1"></span></div>
+            <div class="charm" style="--len:290px; --d:-1.4s; --w:52px; --ax:0.5; --ay:0.117"><span class="thread"></span><span class="hook"></span><span data-doodle="star" data-seed="side2"></span></div>
+            <div class="charm" style="--len:400px; --d:-2.6s; --w:80px; --ax:0.5; --ay:0.225"><span class="thread"></span><span class="hook"></span><span data-doodle="jar" data-seed="side3"></span></div>
         </div>
     </aside>
-    <aside class="side side-right" data-art-host aria-hidden="true">
+    <aside class="side side-right" aria-hidden="true">
         <div class="side-fallback">
-            <div class="charm charm-sm" style="--len:110px; --d:-0.8s"><span class="thread"></span><span data-doodle="star" data-seed="side4" data-fill="fill-rose"></span></div>
-            <div class="charm" style="--len:230px; --d:-2s"><span class="thread"></span><span data-doodle="envelope" data-seed="side5"></span></div>
-            <div class="charm charm-wide" style="--len:380px; --d:-3.1s"><span class="thread"></span><span data-doodle="pearls" data-seed="side6"></span></div>
+            <div class="charm" style="--len:110px; --d:-0.8s; --w:52px; --ax:0.5; --ay:0.117"><span class="thread"></span><span class="hook"></span><span data-doodle="star" data-seed="side4" data-fill="fill-rose"></span></div>
+            <div class="charm" style="--len:230px; --d:-2s; --w:84px; --ax:0.5; --ay:0.267"><span class="thread"></span><span class="hook"></span><span data-doodle="envelope" data-seed="side5"></span></div>
+            <div class="charm" style="--len:370px; --d:-3.1s; --w:64px; --ax:0.5; --ay:0.108"><span class="thread"></span><span class="hook"></span><span data-doodle="key" data-seed="side6"></span></div>
         </div>
     </aside>
 
     <header class="top">
         <a class="logo" href="#top" data-act="logo">
             <span class="logo-moon" data-doodle="moon" data-seed="logo"></span>
-            <span class="logo-word">Тематека</span>
-            <span class="logo-sub">themateka</span>
+            <span class="logo-text"><span class="logo-word">Тематека</span><span class="logo-sub">themateka · архив тем</span></span>
         </a>
         <nav class="nav">
             <a href="#showcase">Витрина</a>
@@ -119,16 +132,16 @@
             </div>
         </section>
 
-        <section class="ribbon" aria-label="Свежие страницы альбома">
+        <section class="ribbon" aria-label="Новые темы">
             <div class="ribbon-head">
-                <h2 class="hand">свежие страницы альбома</h2>
+                <h2 class="hand">новые темы</h2>
                 <span class="ribbon-arrow" data-arrow="[[0.02,0.3],[0.4,0.05],[0.75,0.35],[0.98,0.85]]" data-w="120" data-h="46" data-seed="ribbon"></span>
                 <span class="hand ribbon-note">тыкни — откроется на весь экран</span>
             </div>
             <div class="ribbon-track" data-ribbon></div>
         </section>
 
-        <div class="divider" aria-hidden="true"><span class="dv-star" data-doodle="sparkle" data-seed="dv1"></span><span class="dv-main" data-doodle="pearls" data-seed="dv1"></span><span class="dv-star" data-doodle="sparkle" data-seed="dv2"></span></div>
+        <div class="divider" aria-hidden="true"><span class="dv-star" data-doodle="sparkle" data-seed="dv1"></span><span class="dv-main" data-doodle="vine" data-seed="dv1b"></span><span class="dv-star" data-doodle="sparkle" data-seed="dv2"></span></div>
 
         <section class="section" id="showcase">
             <div class="section-head">
@@ -148,18 +161,26 @@
                 <p class="hand section-note">люди, которые рисуют таверну изнутри</p>
                 <a class="hand head-aside" href="#submit">хочешь сюда? <span data-arrow="[[0.02,0.2],[0.45,0.1],[0.75,0.55],[0.98,0.95]]" data-w="54" data-h="34" data-seed="aside"></span></a>
             </div>
-            <div class="authors" data-authors></div>
+            <div class="authors-layout">
+                <figure class="persona" data-art-host>
+                    <img alt="Слоппи — хозяйка альбома" data-art="persona-side-left" />
+                    <figcaption class="hand persona-note">это я, Слоппи —<br />собираю этот альбом <span data-doodle="heart" data-seed="pn" class="tiny-doodle"></span></figcaption>
+                    <span class="persona-arrow" data-arrow="[[0.02,0.85],[0.4,0.95],[0.8,0.6],[0.98,0.1]]" data-w="64" data-h="44" data-seed="persona"></span>
+                </figure>
+                <div class="authors" data-authors></div>
+            </div>
         </section>
 
         <div class="divider" aria-hidden="true"><span class="dv-star" data-doodle="sparkle" data-seed="dv5"></span><span class="dv-main dv-moon" data-doodle="moon" data-seed="dv5"></span><span class="dv-star" data-doodle="sparkle" data-seed="dv6"></span></div>
 
         <section class="section submit" id="submit">
             <div class="submit-art" data-art-host>
-                <img alt="" data-art="mascot-paint" />
-                <div class="submit-fallback">
-                    <span class="sub-env boil" data-doodle="envelope" data-seed="submit"></span>
-                    <span class="sub-brush" data-doodle="brush" data-seed="submit2"></span>
-                    <span class="sub-sw" data-doodle="swatch" data-seed="submit3"></span>
+                <div class="still">
+                    <span class="still-sw" data-doodle="swatch" data-seed="submit3"></span>
+                    <span class="still-letter" data-doodle="letter" data-seed="submit"></span>
+                    <span class="still-brush" data-doodle="brush" data-seed="submit2"></span>
+                    <span class="still-note hand">твоя тема ✦<br />уже почти в пути</span>
+                    <span class="still-arrow" data-arrow="[[0.05,0.1],[0.4,0.05],[0.75,0.4],[0.95,0.95]]" data-w="70" data-h="56" data-seed="still"></span>
                 </div>
             </div>
             <div class="submit-body">
@@ -195,16 +216,16 @@
     <footer class="foot">
         <div class="foot-edge" data-sketch="line" data-seed="foot"></div>
         <div class="foot-peek" data-art-host>
+            <span class="foot-books" data-doodle="books" data-seed="foot"></span>
             <img alt="" data-art="mascot-peek" />
         </div>
         <div class="foot-inner">
             <div class="foot-brand">
-                <span class="logo-word">Тематека</span>
+                <span class="logo-text"><span class="logo-word">Тематека</span><span class="logo-sub">themateka · архив тем</span></span>
                 <p class="hand">сделано ночью, с любовью и банкой светлячков · <a href="https://t.me/sillysloppy" target="_blank" rel="noopener">Слоппи ♥</a></p>
             </div>
             <div class="foot-links">
                 <a data-ref="bot" href="https://t.me/SloppyHelper_bot" target="_blank" rel="noopener">Предложить тему</a>
-                <a data-ref="bot" href="https://t.me/SloppyHelper_bot" target="_blank" rel="noopener">Баг-репорт</a>
                 <a data-ref="repo" href="https://github.com/sloppyvrush/SillyTavern-Themateka" target="_blank" rel="noopener">GitHub</a>
                 <button type="button" class="paw-btn" data-act="paw" aria-label="Лапка">
                     <span data-doodle="paw" data-seed="foot"></span>
