@@ -83,8 +83,7 @@ export function createGalleryServer(config, { onTelegramWebhook = null } = {}) {
 
   function checkRateLimit(req) {
     const limit = config.limits?.rateLimitPerMinute || 180;
-    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    const ip = forwarded || req.socket?.remoteAddress || 'unknown';
+    const ip = clientIp(req);
     const now = Date.now();
 
     let bucket = rateMap.get(ip);
@@ -150,9 +149,20 @@ export function createGalleryServer(config, { onTelegramWebhook = null } = {}) {
           getValidThemeIds: async () => (await readCatalogMeta()).ids || new Set(),
         });
 
+  /**
+   * IP посетителя для лимитов. Заголовкам прокси верим только когда запрос пришёл с этого же
+   * сервера (nginx/Caddy на 127.0.0.1): иначе любой мог бы подставить себе чужой X-Forwarded-For
+   * и обойти лимиты. Берём X-Real-IP, а если его нет — последний адрес в X-Forwarded-For
+   * (его дописывает сам прокси, первые клиент может подделать).
+   */
   function clientIp(req) {
-    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
-    return forwarded || req.socket?.remoteAddress || 'unknown';
+    const direct = String(req.socket?.remoteAddress || 'unknown');
+    const fromLoopback = direct === '127.0.0.1' || direct === '::1' || direct === '::ffff:127.0.0.1';
+    if (!fromLoopback) return direct;
+    const realIp = String(req.headers['x-real-ip'] || '').trim();
+    if (realIp) return realIp.slice(0, 64);
+    const chain = String(req.headers['x-forwarded-for'] || '').split(',').map(x => x.trim()).filter(Boolean);
+    return (chain[chain.length - 1] || direct).slice(0, 64);
   }
 
   function sendJson(res, status, obj) {
