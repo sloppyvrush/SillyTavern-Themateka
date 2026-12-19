@@ -380,7 +380,7 @@ function renderGrid() {
     }
     if (!cards.length && state.view === 'following' && !state.following.size) {
         grid.innerHTML = `<div class="empty" data-art-host>
-            <img alt="" data-art="mascot-sleep" />
+            <span class="sleepy"><img alt="" data-art="mascot-sleep" /><span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span></span>
             <div class="empty-fallback"><span data-doodle="heart" data-seed="empty-f"></span></div>
             <h3>Ты пока ни за кем не следишь</h3>
             <p class="hand">загляни к авторам и нажми «следить» — здесь соберутся только их темы</p>
@@ -388,7 +388,7 @@ function renderGrid() {
         </div>`;
     } else if (!cards.length) {
         grid.innerHTML = `<div class="empty" data-art-host>
-            <img alt="" data-art="mascot-sleep" />
+            <span class="sleepy"><img alt="" data-art="mascot-sleep" /><span class="zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span></span>
             <div class="empty-fallback"><span data-doodle="moon" data-seed="empty"></span><span class="zzz hand">z z z</span></div>
             <h3>Пусто. Лисичка уснула, пока искала…</h3>
             <p class="hand">попробуй другое слово или сбрось фильтры</p>
@@ -887,22 +887,60 @@ document.addEventListener(
 
 /* ---------- Запуск ---------- */
 
-/** Заставка уходит, когда каталог готов, но не раньше чем через ~1,6 с и не позже 3,5 с. */
-function hideSplash() {
-    const sp = document.querySelector('[data-splash]');
-    if (sp?.classList.contains('is-out')) return;
-    if (!sp || document.documentElement.classList.contains('no-splash')) {
-        sp?.remove();
-        return;
+/* ---------- Заставка ---------- */
+// Показывается на каждом открытии и обновлении. Уходит, когда и анимация доиграла (~4,7 с),
+// и каталог загрузился; клик, тап или любая клавиша пропускают её сразу.
+const splash = (() => {
+    const el = document.querySelector('[data-splash]');
+    const root = document.documentElement;
+    let ready = false;
+    let played = false;
+    let gone = false;
+    const calm = root.classList.contains('splash-calm');
+    const close = () => {
+        if (!el || gone) return;
+        gone = true;
+        el.classList.add('is-out');
+        root.classList.add('splash-done');
+        removeEventListener('keydown', onKey, true);
+        setTimeout(() => el.remove(), 1100);
+    };
+    const tryClose = () => {
+        if (ready && played) close();
+    };
+    const skip = () => {
+        if (!el || gone) return;
+        el.classList.add('is-skipping');
+        setTimeout(close, 180);
+    };
+    function onKey(e) {
+        if (e.key === 'Tab') return;
+        skip();
     }
-    const wait = Math.max(0, 2000 - performance.now());
+    if (!el || !root.classList.contains('splash-on')) {
+        el?.remove();
+        root.classList.add('splash-done');
+        return { ready() {} };
+    }
+    el.addEventListener('click', skip);
+    el.addEventListener('touchstart', skip, { passive: true });
+    addEventListener('keydown', onKey, true);
     setTimeout(() => {
-        sp.classList.add('is-out');
-        document.documentElement.classList.add('splash-done');
-        setTimeout(() => sp.remove(), 900);
-    }, wait);
+        played = true;
+        tryClose();
+    }, calm ? 1200 : 4700);
+    setTimeout(close, 9000); // страховка, если каталог совсем не грузится
+    return {
+        ready() {
+            ready = true;
+            tryClose();
+        },
+    };
+})();
+
+function hideSplash() {
+    splash.ready();
 }
-setTimeout(hideSplash, 3800);
 
 
 async function boot() {

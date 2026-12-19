@@ -1,10 +1,14 @@
 {
-  "files": {
-    "mascot-avatar": "mascot-avatar.webp",
-    "mascot-hero": "mascot-hero.webp",
-    "mascot-peek": "mascot-peek.webp",
-    "mascot-sleep": "mascot-sleep.webp",
-    "persona-avatar": "persona-avatar.webp",
-    "persona-side-left": "persona-side-left.webp"
-  }
+    "files": {
+        "mascot-avatar": "mascot-avatar.webp",
+        "mascot-hero": "mascot-hero.webp",
+        "mascot-peek": "mascot-peek.webp",
+        "mascot-sleep": "mascot-sleep.webp",
+        "persona-avatar": "persona-avatar.webp",
+        "persona-side-left": "persona-side-left.webp",
+        "mascot-avatar-happy": "mascot-avatar-happy.webp",
+        "mascot-avatar-wink": "mascot-avatar-wink.webp",
+        "mascot-avatar-surprised": "mascot-avatar-surprised.webp",
+        "mascot-avatar-talk-open": "mascot-avatar-talk-open.webp"
+    }
 }

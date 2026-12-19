@@ -3468,9 +3468,16 @@ html.sketch-mode .shot::after {
 
 
 /* =====================================================================
-   ЗАСТАВКА при открытии сайта: луна и подпись рисуются карандашом,
-   потом страница «перелистывается» вверх. Раз за визит.
+   ЗАСТАВКА: карандашная луна, лисичка «прорисовывается» из наброска в цвет,
+   название пишется чернилами, капли краски падают, карандаш тянет полоску.
+   ~4,5 с, пропускается кликом/тапом/клавишей. Выход — страница перелистывается.
    ===================================================================== */
+
+@property --sp-r {
+    syntax: '<percentage>';
+    inherits: false;
+    initial-value: 0%;
+}
 
 .splash {
     position: fixed;
@@ -3478,40 +3485,53 @@ html.sketch-mode .shot::after {
     z-index: 200;
     display: grid;
     place-items: center;
+    overflow: hidden;
+    cursor: pointer;
+    outline: none;
     background:
-        radial-gradient(ellipse 60% 50% at 50% 45%, rgba(93, 68, 102, 0.55), transparent 70%),
-        linear-gradient(rgba(244, 237, 230, 0.035) 1px, transparent 1px) 0 0 / 28px 28px,
-        linear-gradient(90deg, rgba(244, 237, 230, 0.035) 1px, transparent 1px) 0 0 / 28px 28px,
+        radial-gradient(ellipse 70% 60% at 50% 48%, rgba(93, 68, 102, 0.5), transparent 72%),
+        radial-gradient(ellipse 120% 90% at 50% 50%, transparent 55%, rgba(5, 2, 8, 0.75)),
+        linear-gradient(rgba(244, 237, 230, 0.03) 1px, transparent 1px) 0 0 / 26px 26px,
+        linear-gradient(90deg, rgba(244, 237, 230, 0.03) 1px, transparent 1px) 0 0 / 26px 26px,
         var(--bg);
-    transform-origin: 50% 0;
-    transition: transform 0.85s cubic-bezier(0.7, 0, 0.3, 1), opacity 0.6s ease 0.25s, border-radius 0.85s;
+    transform-origin: 0% 0%;
+    transition: transform 1s cubic-bezier(0.7, 0, 0.25, 1), opacity 0.7s ease 0.35s, clip-path 1s cubic-bezier(0.7, 0, 0.25, 1);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%);
 }
 
-html.no-splash .splash {
+html:not(.splash-on) .splash {
     display: none;
 }
 
-html:not(.no-splash):not(.splash-done) body {
+html.splash-on:not(.splash-done) body {
     overflow: hidden;
 }
 
+/* выход: лист альбома загибается за правый верхний угол */
 .splash.is-out {
-    transform: translateY(-104%) rotate(-2.5deg);
-    border-radius: 0 0 40px 60px;
+    transform: translate(-8%, -112%) rotate(-9deg);
     opacity: 0;
     pointer-events: none;
 }
 
-.splash-in {
-    display: grid;
-    justify-items: center;
-    gap: 6px;
-    text-align: center;
+.splash-glow {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 760px;
+    height: 760px;
+    translate: -50% -50%;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(242, 167, 189, 0.16), rgba(184, 212, 234, 0.06) 45%, transparent 70%);
+    animation: sp-breathe 4.5s ease-in-out infinite;
 }
 
 .splash-moon {
-    width: 92px;
-    height: 92px;
+    position: absolute;
+    right: 12%;
+    top: 11%;
+    width: 86px;
+    height: 86px;
     overflow: visible;
     filter: drop-shadow(0 0 18px rgba(233, 243, 255, 0.35));
 }
@@ -3519,7 +3539,7 @@ html:not(.no-splash):not(.splash-done) body {
 .sp-fill {
     fill: var(--pearl);
     opacity: 0;
-    animation: sp-fade 0.6s ease 0.75s forwards;
+    animation: sp-fade 0.8s ease 0.9s forwards;
 }
 
 .sp-line {
@@ -3530,53 +3550,149 @@ html:not(.no-splash):not(.splash-done) body {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
     vector-effect: non-scaling-stroke;
-    animation: sp-draw 0.8s cubic-bezier(0.5, 0, 0.3, 1) 0.1s forwards;
+    animation: sp-draw 0.9s cubic-bezier(0.5, 0, 0.3, 1) 0.15s forwards;
 }
 
 .sp-l2 {
-    animation-delay: 0.45s;
+    animation-delay: 0.55s;
+}
+
+.splash-stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: clamp(20px, 4vw, 56px);
+}
+
+.splash-fox {
+    position: relative;
+    width: clamp(170px, 22vw, 270px);
+    aspect-ratio: 900 / 1234;
+}
+
+.splash-fox img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+/* карандашный набросок: обесцвеченный, светлый, с дрожащим контуром */
+.sf-sketch {
+    filter: url(#sp-pencil);
+    opacity: 0;
+    mix-blend-mode: screen;
+    animation: sp-sketch 1.2s ease 0.2s forwards;
+}
+
+/* цвет «закрашивается» кистью снизу справа, где лежит кисточка */
+.sf-paint {
+    --sp-r: 0%;
+    -webkit-mask-image: radial-gradient(circle at 72% 92%, #000 var(--sp-r), transparent calc(var(--sp-r) + 14%));
+    mask-image: radial-gradient(circle at 72% 92%, #000 var(--sp-r), transparent calc(var(--sp-r) + 14%));
+    filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 22px rgba(242, 167, 189, 0.22));
+    animation: sp-paint 1.9s cubic-bezier(0.45, 0, 0.2, 1) 1.1s forwards;
+}
+
+.sf-shadow {
+    position: absolute;
+    left: 14%;
+    right: 14%;
+    bottom: 1%;
+    height: 8%;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, rgba(0, 0, 0, 0.55), transparent);
+    opacity: 0;
+    animation: sp-fade 0.8s ease 1.6s forwards;
+}
+
+.splash-text {
+    display: grid;
+    justify-items: start;
+    gap: 4px;
 }
 
 .splash-word {
-    font: italic 600 clamp(54px, 12vw, 92px) / 1 var(--serif);
+    font: italic 600 clamp(56px, 9vw, 104px) / 1 var(--serif);
     letter-spacing: -0.01em;
-    background: linear-gradient(100deg, var(--pearl) 30%, var(--rose) 72%, var(--ice));
+    background: linear-gradient(100deg, var(--pearl) 25%, var(--rose) 70%, var(--ice));
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
-    padding: 0 0.12em 0.08em;
-    clip-path: inset(0 100% 0 0);
-    animation: sp-write 0.9s cubic-bezier(0.55, 0, 0.25, 1) 0.45s forwards;
+    padding: 0 0.14em 0.1em 0.02em;
+    margin-left: -0.04em;
+    clip-path: inset(-10% 100% -10% 0);
+    filter: drop-shadow(0 4px 18px rgba(242, 167, 189, 0.25));
+    animation: sp-write 1.3s cubic-bezier(0.55, 0, 0.25, 1) 0.6s forwards;
 }
 
 .splash-under {
-    width: min(300px, 70vw);
+    width: min(330px, 62vw);
     height: 16px;
-    margin-top: -10px;
+    margin-top: -12px;
 }
 
 .splash-under .sp-line {
     stroke: var(--rose);
     stroke-width: 2.4;
-    animation-delay: 1.05s;
-    animation-duration: 0.6s;
+    animation-delay: 1.8s;
+    animation-duration: 0.7s;
 }
 
 .splash-sub {
-    font: 600 10.5px/1 var(--ui);
-    letter-spacing: 0.4em;
+    margin-top: 2px;
+    font: 600 12.5px/1 var(--ui);
+    letter-spacing: 0.42em;
     text-transform: uppercase;
-    color: rgba(242, 167, 189, 0.8);
+    color: rgba(242, 167, 189, 0.82);
     opacity: 0;
-    animation: sp-fade 0.5s ease 1.15s forwards;
+    animation: sp-rise 0.6s ease 2s forwards;
+}
+
+.splash-drops {
+    display: flex;
+    gap: 9px;
+    margin: 18px 0 6px;
+}
+
+.splash-drops i {
+    width: 22px;
+    height: 20px;
+    border-radius: 52% 48% 57% 43% / 46% 58% 42% 54%;
+    background: var(--c);
+    box-shadow: inset -2px -3px 5px rgba(0, 0, 0, 0.25), 0 6px 12px -4px rgba(0, 0, 0, 0.6);
+    opacity: 0;
+    transform: translateY(-34px) scale(0.5);
+    animation: sp-drop 0.55s cubic-bezier(0.3, 1.7, 0.5, 1) calc(2.2s + var(--i) * 0.12s) forwards;
 }
 
 .splash-note {
-    margin-top: 18px;
-    font-size: 21px;
+    font-size: 24px;
     color: var(--muted);
     opacity: 0;
-    animation: sp-fade 0.5s ease 1.3s forwards;
+    animation: sp-fade 0.5s ease 2.6s forwards;
+}
+
+.splash-progress {
+    width: min(300px, 60vw);
+    height: 12px;
+}
+
+.sp-track {
+    fill: none;
+    stroke: rgba(244, 237, 230, 0.1);
+    stroke-width: 2;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+
+.splash-progress .sp-bar {
+    stroke: var(--ice);
+    stroke-width: 2.6;
+    animation-delay: 2.6s;
+    animation-duration: 1.9s;
+    animation-timing-function: cubic-bezier(0.4, 0, 0.6, 1);
 }
 
 .sp-dots i {
@@ -3596,69 +3712,76 @@ html:not(.no-splash):not(.splash-done) body {
     position: absolute;
     color: var(--pearl);
     opacity: 0;
-    animation: sp-twinkle 1.8s ease-in-out infinite;
+    animation: sp-twinkle 2.2s ease-in-out infinite;
+    text-shadow: 0 0 10px currentColor;
 }
 
-.splash-star.s1 {
-    left: 30%;
-    top: 30%;
-    font-size: 16px;
-    animation-delay: 0.6s;
+.splash-star.s1 { left: 18%; top: 22%; font-size: 16px; animation-delay: 0.5s; }
+.splash-star.s2 { right: 22%; top: 34%; font-size: 22px; color: var(--rose); animation-delay: 1.1s; }
+.splash-star.s3 { left: 30%; bottom: 20%; font-size: 12px; color: var(--ice); animation-delay: 1.5s; }
+.splash-star.s4 { right: 30%; bottom: 26%; font-size: 15px; animation-delay: 0.8s; }
+.splash-star.s5 { left: 12%; bottom: 38%; font-size: 19px; color: var(--rose); animation-delay: 1.9s; }
+
+.splash-skip {
+    position: absolute;
+    left: 50%;
+    bottom: max(22px, env(safe-area-inset-bottom));
+    translate: -50% 0;
+    font-size: 18px;
+    color: rgba(244, 237, 230, 0.5);
+    white-space: nowrap;
+    opacity: 0;
+    animation: sp-fade 0.6s ease 0.9s forwards, sp-pulse 2.4s ease-in-out 1.5s infinite;
 }
 
-.splash-star.s2 {
-    right: 28%;
-    top: 38%;
-    font-size: 22px;
-    color: var(--rose);
-    animation-delay: 1s;
+.splash.is-skipping * {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
 }
 
-.splash-star.s3 {
-    left: 38%;
-    bottom: 28%;
-    font-size: 12px;
-    color: var(--ice);
-    animation-delay: 1.3s;
+html.splash-calm .splash *,
+html.splash-calm .splash {
+    animation-duration: 0.01s !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.4s !important;
 }
 
-@keyframes sp-draw {
-    to {
-        stroke-dashoffset: 0;
+@keyframes sp-draw { to { stroke-dashoffset: 0; } }
+@keyframes sp-write { to { clip-path: inset(-10% -6% -10% 0); } }
+@keyframes sp-fade { to { opacity: 1; } }
+@keyframes sp-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes sp-sketch { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 100% { opacity: 0.9; clip-path: inset(0 0 0 0); } }
+@keyframes sp-paint { to { --sp-r: 130%; } }
+@keyframes sp-drop { to { opacity: 1; transform: none; } }
+@keyframes sp-breathe { 50% { scale: 1.08; opacity: 0.8; } }
+@keyframes sp-pulse { 50% { color: rgba(244, 237, 230, 0.82); } }
+@keyframes sp-dot { 0%, 100% { opacity: 0.2; } 50% { opacity: 1; } }
+@keyframes sp-twinkle { 0%, 100% { opacity: 0; transform: scale(0.6) rotate(0deg); } 50% { opacity: 0.9; transform: scale(1) rotate(20deg); } }
+
+@media (max-width: 760px) {
+    .splash-stage {
+        flex-direction: column;
+        gap: 6px;
+        text-align: center;
     }
-}
 
-@keyframes sp-write {
-    to {
-        clip-path: inset(0 -5% 0 0);
+    .splash-fox {
+        width: min(200px, 52vw);
     }
-}
 
-@keyframes sp-fade {
-    to {
-        opacity: 1;
+    .splash-text {
+        justify-items: center;
     }
-}
 
-@keyframes sp-dot {
-    0%,
-    100% {
-        opacity: 0.2;
+    .splash-moon {
+        right: 8%;
+        top: 6%;
+        width: 62px;
+        height: 62px;
     }
-    50% {
-        opacity: 1;
-    }
-}
 
-@keyframes sp-twinkle {
-    0%,
-    100% {
-        opacity: 0;
-        transform: scale(0.6);
-    }
-    50% {
-        opacity: 0.9;
-        transform: scale(1);
+    .splash-drops {
+        margin: 12px 0 4px;
     }
 }
 
@@ -4369,4 +4492,435 @@ html:not(.no-splash):not(.splash-done) body {
 main,
 .foot {
     overflow-x: clip;
+}
+
+.splash-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+}
+
+/* в растянутых svg non-scaling-stroke ломает расчёт пунктира — линия проступала раньше времени */
+.splash-under .sp-line,
+.splash-progress .sp-line,
+.splash-progress .sp-track {
+    vector-effect: none;
+}
+
+/* =====================================================================
+   СВОЙ ПОЛЗУНОК ПРОКРУТКИ: системный спрятан, вместо него карандашная нить
+   и растущая луна (серпик наверху → полнолуние внизу)
+   ===================================================================== */
+
+html.has-scroller {
+    scrollbar-width: none;
+}
+
+html.has-scroller::-webkit-scrollbar {
+    width: 0;
+    height: 0;
+    display: none;
+}
+
+.scroller {
+    --p: 0;
+    position: fixed;
+    top: 84px;
+    bottom: 104px; /* заканчивается над лисичкой-помощницей */
+    right: 6px;
+    z-index: 46;
+    width: 18px;
+    opacity: 0.55;
+    transition: opacity 0.4s ease;
+}
+
+.scroller.is-off {
+    display: none;
+}
+
+.scroller:hover,
+.scroller.is-awake {
+    opacity: 1;
+}
+
+.scroller-track {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    cursor: pointer;
+}
+
+.sc-base,
+.sc-ink {
+    fill: none;
+    stroke-linecap: round;
+}
+
+.sc-base {
+    stroke: rgba(244, 237, 230, 0.22);
+    stroke-width: 1.2;
+    stroke-dasharray: 0.006 0.008;
+}
+
+.sc-ink {
+    stroke: color-mix(in srgb, var(--rose) calc(100% - var(--p) * 45%), var(--ice));
+    stroke-width: 2.2;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    filter: drop-shadow(0 0 4px rgba(242, 167, 189, 0.55));
+}
+
+.scroller-thumb {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 34px;
+    height: 34px;
+    margin-left: -17px;
+    cursor: grab;
+    touch-action: none;
+    will-change: transform;
+}
+
+.scroller.is-drag .scroller-thumb {
+    cursor: grabbing;
+}
+
+.scroller-moon {
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 0 calc(4px + var(--p) * 10px) rgba(233, 243, 255, calc(0.35 + var(--p) * 0.4)));
+    transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.scroller-thumb:hover .scroller-moon,
+.scroller.is-drag .scroller-moon {
+    transform: scale(1.18) rotate(-12deg);
+}
+
+.sc-dark {
+    fill: #2a1f30;
+}
+
+.sc-lit {
+    fill: var(--pearl);
+}
+
+.sc-ring {
+    fill: none;
+    stroke: rgba(244, 237, 230, 0.45);
+    stroke-width: 0.8;
+    stroke-dasharray: 3 2.2 6 1.8;
+}
+
+.scroller-label {
+    position: absolute;
+    right: 40px;
+    top: 50%;
+    translate: 0 -50%;
+    padding: 4px 10px 5px;
+    border-radius: 10px 8px 11px 9px;
+    background: rgba(38, 27, 44, 0.92);
+    box-shadow: inset 0 0 0 1px rgba(242, 167, 189, 0.3), 0 8px 18px -8px rgba(0, 0, 0, 0.7);
+    color: var(--pearl);
+    font-size: 18px;
+    line-height: 1;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(6px);
+    transition: opacity 0.25s, transform 0.25s;
+    pointer-events: none;
+}
+
+.scroller:hover .scroller-label,
+.scroller.is-drag .scroller-label {
+    opacity: 1;
+    transform: none;
+}
+
+/* на телефоне — тонкая нить с маленькой луной, без перетаскивания */
+@media (hover: none), (max-width: 760px) {
+    .scroller {
+        right: 2px;
+        width: 12px;
+        top: 76px;
+        pointer-events: none;
+    }
+
+    .scroller-thumb {
+        width: 22px;
+        height: 22px;
+        margin-left: -11px;
+    }
+
+    .scroller-label {
+        display: none;
+    }
+}
+
+/* ---------- «Как установить»: текст шага одним блоком, ссылка не рвётся ---------- */
+.howto-card li {
+    align-items: center;
+}
+
+.howto-card .step-t {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.5;
+}
+
+.howto-card .link-copy {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: 100%;
+    margin-top: 6px;
+    padding: 6px 10px;
+    border: 0;
+    border-radius: 8px 6px 9px 7px;
+    background: rgba(242, 167, 189, 0.08);
+    box-shadow: inset 0 0 0 1px rgba(242, 167, 189, 0.28);
+    font: 500 13px/1.2 var(--ui);
+    color: var(--rose);
+    word-break: normal;
+    white-space: nowrap;
+    transition: background 0.2s;
+}
+
+.howto-card .link-copy span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.howto-card .link-copy:hover {
+    background: rgba(242, 167, 189, 0.16);
+}
+
+.link-copy-ico {
+    flex: none;
+    font-size: 15px;
+    opacity: 0.8;
+}
+
+/* =====================================================================
+   ЛИСИЧКА-ПОМОЩНИЦА: эмоции и «разговор»
+   ===================================================================== */
+
+.helper-faces {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: 50%;
+    transform-origin: 50% 85%;
+}
+
+.helper .face,
+.helper .face.art-ready {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 0.22s ease;
+}
+
+.helper .face-base.art-ready {
+    opacity: 1;
+}
+
+/* настроение: наведение — радость, секрет — подмигивание, сбежавший жук — удивление */
+.helper.mood-happy .face-happy.art-ready,
+.helper.mood-wink .face-wink.art-ready,
+.helper.mood-surprised .face-surprised.art-ready {
+    opacity: 1;
+}
+
+.helper.mood-happy:has(.face-happy.art-ready) .face-base,
+.helper.mood-wink:has(.face-wink.art-ready) .face-base,
+.helper.mood-surprised:has(.face-surprised.art-ready) .face-base {
+    opacity: 0;
+}
+
+/* разговор: база (рот закрыт) ↔ talk-open, кадры без плавного перехода, чтобы не мылилось */
+.helper.is-talking .face-talk-open {
+    transition: none;
+}
+
+.helper.is-talking.mouth-open:not(.mood-wink, .mood-surprised) .face-talk-open.art-ready {
+    opacity: 1;
+}
+
+.helper.is-talking:not(.mood-wink, .mood-surprised) .face-happy {
+    opacity: 0;
+}
+
+/* пока нет кадров с открытым ротиком — мордочка легонько подпрыгивает в такт словам */
+.helper.is-talking .helper-faces {
+    animation: talk-bob 0.26s ease-in-out infinite alternate;
+}
+
+.helper:hover .helper-faces {
+    transform: scale(1.04);
+    transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+@keyframes talk-bob {
+    from {
+        transform: translateY(0) scaleY(1);
+    }
+    to {
+        transform: translateY(-1.5px) scaleY(1.025);
+    }
+}
+
+/* пузырь: текст набирается, мигает перо-курсор */
+.bubble-caret {
+    display: inline-block;
+    width: 2px;
+    height: 0.95em;
+    margin-left: 2px;
+    vertical-align: -0.1em;
+    border-radius: 1px;
+    background: var(--ink-dark);
+    animation: caret 0.8s steps(1) infinite;
+}
+
+.bubble.is-done .bubble-caret {
+    display: none;
+}
+
+@keyframes caret {
+    50% {
+        opacity: 0;
+    }
+}
+
+.bubble-ghost {
+    visibility: hidden;
+}
+
+.bubble-live {
+    position: absolute;
+    inset: 12px 16px 13px;
+}
+
+/* ---------- Спящая лисичка: дышит, над ушком всплывают Z ---------- */
+.sleepy {
+    position: relative;
+    display: inline-block;
+    width: min(360px, 80%);
+}
+
+.sleepy img,
+.empty .sleepy img {
+    display: block;
+    width: 100%;
+    transform-origin: 50% 92%;
+    animation: sleep-breathe 3.8s ease-in-out infinite;
+}
+
+.zzz {
+    position: absolute;
+    left: 66%;
+    top: 4%;
+    width: 30%;
+    height: 30%;
+    pointer-events: none;
+}
+
+.zzz i {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    font: italic 600 22px/1 var(--serif);
+    color: var(--ice);
+    text-shadow: 0 0 10px rgba(184, 212, 234, 0.6);
+    opacity: 0;
+    animation: zzz-float 3.6s ease-in infinite;
+}
+
+.zzz i:nth-child(2) {
+    font-size: 28px;
+    animation-delay: 1.2s;
+}
+
+.zzz i:nth-child(3) {
+    font-size: 36px;
+    color: var(--rose);
+    animation-delay: 2.4s;
+}
+
+@keyframes sleep-breathe {
+    0%,
+    100% {
+        transform: scale(1, 1);
+    }
+    45% {
+        transform: scale(1.012, 1.03);
+    }
+}
+
+@keyframes zzz-float {
+    0% {
+        opacity: 0;
+        transform: translate(0, 0) rotate(-12deg) scale(0.6);
+    }
+    15% {
+        opacity: 0.95;
+    }
+    100% {
+        opacity: 0;
+        transform: translate(46px, -70px) rotate(10deg) scale(1.1);
+    }
+}
+
+/* персона у авторов — стикер в полный рост с обводкой: низ закрыт обводкой, маска не нужна */
+
+/* длинная ссылка не раздвигает героя на телефоне */
+.hero-text,
+.hero-copy,
+.howto,
+.howto-card,
+.howto-card ol,
+.howto-card li {
+    min-width: 0;
+}
+
+.howto-card .link-copy {
+    width: 100%;
+    box-sizing: border-box;
+}
+
+@media (max-width: 760px) {
+    .howto-card .link-copy {
+        font-size: 12px;
+        padding: 6px 8px;
+    }
+}
+
+/* кружок помощницы чуть крупнее, чтобы эмоции читались */
+.helper {
+    width: 74px;
+    height: 74px;
+}
+
+.bubble {
+    right: 106px;
+    bottom: 50px;
+}
+
+@media (max-width: 760px) {
+    .helper {
+        width: 64px;
+        height: 64px;
+    }
+
+    .bubble {
+        right: 92px;
+    }
 }

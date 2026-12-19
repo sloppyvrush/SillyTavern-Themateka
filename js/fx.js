@@ -3,6 +3,7 @@
 
 import { doodle } from './doodles.js';
 import { hasArt } from './art.js';
+import { initScroller } from './scroller.js';
 
 const reduce = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const SECRET_KEY = 'themateka_secrets_v1';
@@ -27,18 +28,89 @@ export function toast(text) {
     toastTimer = setTimeout(() => el.classList.remove('is-on'), 3400);
 }
 
+/* ---------- Лисичка говорит: текст набирается, рот открывается ---------- */
+// Эмоции — отдельные картинки в art/manifest.json (mascot-avatar-happy, -wink, -surprised,
+// -talk, -talk-open). Каких нет — та эмоция просто не меняется, а «разговор» изображается
+// лёгким покачиванием мордочки.
+
 let sayTimer = 0;
-export function say(text, ms = 4800) {
+let typeTimer = 0;
+let mouthTimer = 0;
+let sayToken = 0;
+
+function helperEl() {
+    return document.querySelector('[data-act="helper"]');
+}
+
+export function setMood(mood = '') {
+    const h = helperEl();
+    if (!h) return;
+    h.classList.remove('mood-happy', 'mood-wink', 'mood-surprised');
+    if (mood) h.classList.add(`mood-${mood}`);
+}
+
+function setTalking(on) {
+    const h = helperEl();
+    if (!h) return;
+    h.classList.toggle('is-talking', on);
+    clearInterval(mouthTimer);
+    h.classList.remove('mouth-open');
+    if (on && !reduce()) {
+        mouthTimer = setInterval(() => {
+            if (h.__mouthHold) return;
+            h.classList.toggle('mouth-open');
+        }, 120);
+    }
+}
+
+export function say(text, ms = 4800, mood = '') {
     const b = document.querySelector('[data-bubble]');
+    const h = helperEl();
     if (!b) return;
-    b.textContent = text;
+    const token = ++sayToken;
+    clearTimeout(sayTimer);
+    clearTimeout(typeTimer);
+    b.setAttribute('aria-label', text);
+    // невидимая копия фразы держит размер пузыря, чтобы он не «прыгал» при наборе
+    b.innerHTML = '<span class="bubble-ghost" aria-hidden="true"></span><span class="bubble-live"><span class="bubble-text"></span><span class="bubble-caret" aria-hidden="true"></span></span>';
+    b.querySelector('.bubble-ghost').textContent = text;
+    const out = b.querySelector('.bubble-text');
     b.hidden = false;
     requestAnimationFrame(() => b.classList.add('is-on'));
-    clearTimeout(sayTimer);
-    sayTimer = setTimeout(() => {
-        b.classList.remove('is-on');
-        setTimeout(() => (b.hidden = true), 300);
-    }, ms);
+    setMood(mood);
+    const finish = () => {
+        setTalking(false);
+        b.classList.add('is-done');
+        sayTimer = setTimeout(() => {
+            if (token !== sayToken) return;
+            b.classList.remove('is-on', 'is-done');
+            setMood(h?.matches(':hover') ? 'happy' : '');
+            setTimeout(() => token === sayToken && (b.hidden = true), 300);
+        }, ms);
+    };
+    if (reduce()) {
+        out.textContent = text;
+        finish();
+        return;
+    }
+    b.classList.remove('is-done');
+    setTalking(true);
+    const chars = [...text];
+    let k = 0;
+    const tick = () => {
+        if (token !== sayToken) return;
+        const ch = chars[k++];
+        out.textContent += ch;
+        if (k >= chars.length) return finish();
+        // паузы на знаках препинания: рот закрывается, как при вдохе
+        const pause = /[.!?…]/.test(ch) ? 260 : /[,;:—–]/.test(ch) ? 140 : ch === ' ' ? 34 : 26;
+        if (h) {
+            h.__mouthHold = pause > 100;
+            if (h.__mouthHold) h.classList.remove('mouth-open');
+        }
+        typeTimer = setTimeout(tick, pause);
+    };
+    tick();
 }
 
 export function registerSecret(id, text) {
@@ -49,7 +121,7 @@ export function registerSecret(id, text) {
     } catch {
         /* приватный режим */
     }
-    if (text) say(`${text}${fresh ? `  (секретов: ${secrets.size} из ${SECRET_TOTAL})` : ''}`, 6000);
+    if (text) say(`${text}${fresh ? `  (секретов: ${secrets.size} из ${SECRET_TOTAL})` : ''}`, 6000, 'wink');
 }
 
 /* ---------- Появление при прокрутке ---------- */
@@ -314,7 +386,7 @@ function releaseBeetle(fromEl) {
         caught = true;
         done(true);
     });
-    say('Ой! Жук сбежал. Поймай его, пока не улетел обратно…');
+    say('Ой! Жук сбежал. Поймай его, пока не улетел обратно…', 4800, 'surprised');
     if (reduce()) {
         b.style.transform = `translate(${W() / 2}px, ${H() / 2}px)`;
         return;
@@ -451,6 +523,8 @@ function helper() {
     const btn = document.querySelector('[data-act="helper"]');
     if (!btn) return;
     let i = 0;
+    btn.addEventListener('pointerenter', () => !btn.classList.contains('is-talking') && setMood('happy'));
+    btn.addEventListener('pointerleave', () => !btn.classList.contains('is-talking') && setMood(''));
     btn.addEventListener('click', () => {
         const s = secrets.size;
         if (i > 0 && i % 4 === 0 && s > 0) say(`Секретов найдено: ${s} из ${SECRET_TOTAL}. ${s === SECRET_TOTAL ? 'Все! Ты настоящая хранительница архива ✦' : 'Ищи дальше ✦'}`);
@@ -487,6 +561,7 @@ export function initFx() {
     logoMoon();
     pawCursor();
     helper();
+    initScroller();
     consoleHello();
     document.addEventListener('click', e => {
         const t = e.target;
