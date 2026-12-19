@@ -46,14 +46,33 @@ function ensureDefs() {
     document.body.appendChild(holder);
 }
 
+/**
+ * Декор шапки «Скетчбука»: одна провисающая карандашная нить через всю шапку
+ * с тремя маленькими подвесками (как на сайте) и мягкое лунное свечение у кнопок.
+ * Концы нити растворяются маской — никаких резких обрывов у края.
+ */
 function headerDecorHtml() {
+    const sag = t => 10 + 30 * Math.sin(Math.PI * t) - 6 * t; // провис нити, y в px при высоте 60
+    const pts = [];
+    for (let k = 0; k <= 40; k++) {
+        const t = k / 40;
+        pts.push(`${(t * 1000).toFixed(1)} ${sag(t).toFixed(2)}`);
+    }
+    const thread = `M ${pts.join(' L ')}`;
+    const charms = [
+        { t: 0.43, len: 16, w: 20, kind: 'star', seed: 'hd-star', fill: {} },
+        { t: 0.55, len: 26, w: 26, kind: 'moon', seed: 'hd-moon', fill: {} },
+        { t: 0.67, len: 12, w: 18, kind: 'heart', seed: 'hd-heart', fill: {} },
+    ]
+        .map(
+            (c, i) => `<span class="sttg-sk-charm c${i}" style="left:${(c.t * 100).toFixed(1)}%;top:${sag(c.t).toFixed(1)}px;--len:${c.len}px;--w:${c.w}px;--d:${(-i * 1.3).toFixed(1)}s">
+                <i class="sttg-sk-charm-thread"></i>${doodle(c.kind, c.seed, c.fill)}</span>`
+        )
+        .join('');
     return `
-        <span class="sttg-sk-moon">${doodle('moon', 'st-header')}</span>
-        <span class="sttg-sk-star s1">${doodle('star', 'st-h1')}</span>
-        <span class="sttg-sk-star s2">${doodle('sparkle', 'st-h2')}</span>
-        <span class="sttg-sk-star s3">${doodle('star', 'st-h3', { fill: 'fill-rose' })}</span>
-        <span class="sttg-sk-jar" title="Жук-светлячок. Не выпускать!">${doodle('jar', 'st-header')}</span>
-        <span class="sttg-sk-swatch">${doodle('swatch', 'st-header')}</span>`;
+        <span class="sttg-sk-glow g1"></span><span class="sttg-sk-glow g2"></span>
+        <svg class="sttg-sk-garland" viewBox="0 0 1000 60" preserveAspectRatio="none" aria-hidden="true"><path d="${thread}" /></svg>
+        ${charms}`;
 }
 
 /**
@@ -83,7 +102,7 @@ export function decorateSketchShell(root) {
     shell.querySelectorAll('.sttg-empty-box .sttg-empty-icon').forEach(icon => {
         if (icon.dataset.skDone) return;
         icon.dataset.skDone = '1';
-        icon.innerHTML = `<img class="sttg-sk-sleep" src="${ART_BASE}mascot-sleep.webp" alt="" loading="lazy" decoding="async" />`;
+        icon.innerHTML = `<span class="sttg-sk-sleepy"><img class="sttg-sk-sleep" src="${ART_BASE}mascot-sleep.webp" alt="" loading="lazy" decoding="async" /><span class="sttg-zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span></span>`;
     });
 
     // Скотч на карточках

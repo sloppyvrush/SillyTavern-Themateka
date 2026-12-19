@@ -46,7 +46,9 @@ function defaultSettings() {
         // Умная цепочка по умолчанию: 1) GitHub Raw (мгновенно после пуша бота) -> 2) GitHub Pages -> 3) локальный site/catalog.json
         primaryCatalogUrl: CATALOG_PRESET_URLS.githubRaw,
         fallbackCatalogUrl: CATALOG_PRESET_URLS.githubPages,
-        notifyMode: 'all', // 'all' | 'subscribed' | 'off'
+        notifyMode: 'off', // уведомления о новинках убраны: о новых темах говорит бейдж «Новинки»
+        animations: true,
+        applySound: true,
         seenThemeIds: [],
         subscribedAuthors: ['slopi'],
         installedThemes: {}, // themeId -> { version, stThemeName, installedAt }
@@ -300,6 +302,10 @@ function updateUnreadBadges() {
 }
 
 function maybeNotifyStartupNewThemes() {
+    // Всплывающие уведомления при входе в таверну отключены по просьбе автора:
+    // новые темы видны по бейджу на кнопке и во вкладке «Новинки».
+    return;
+    // eslint-disable-next-line no-unreachable
     const s = ensureSettingsObject();
     if (s.notifyMode === 'off' || !catalogData) return;
     const unread = getUnreadThemes().filter(t => {
@@ -325,6 +331,169 @@ function maybeNotifyStartupNewThemes() {
 // ---------------------------------------------------------------------------
 // УСТАНОВКА И ПРИМЕНЕНИЕ ТЕМ И ОБОЕВ В SILLYTAVERN
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// ЗВУК «ТЕМА ПРИМЕНЕНА»: тихий перезвон, синтезируется на лету (без файлов)
+// ---------------------------------------------------------------------------
+
+let chimeCtx = null;
+
+function playApplyChime() {
+    const s = ensureSettingsObject();
+    if (s.applySound === false) return;
+    try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        chimeCtx = chimeCtx || new AC();
+        const ctx = chimeCtx;
+        if (ctx.state === 'suspended') void ctx.resume();
+        const t0 = ctx.currentTime + 0.02;
+        const master = ctx.createGain();
+        master.gain.value = 0.16;
+        // лёгкое «эхо», чтобы звенело как стеклянная баночка
+        const delay = ctx.createDelay();
+        delay.delayTime.value = 0.18;
+        const fb = ctx.createGain();
+        fb.gain.value = 0.28;
+        delay.connect(fb).connect(delay);
+        master.connect(ctx.destination);
+        master.connect(delay);
+        delay.connect(ctx.destination);
+        // ми-мажорное арпеджио вверх + искорка
+        const notes = [659.25, 830.61, 987.77, 1318.51];
+        notes.forEach((f, i) => {
+            const t = t0 + i * 0.085;
+            const o = ctx.createOscillator();
+            const o2 = ctx.createOscillator();
+            const g = ctx.createGain();
+            o.type = 'sine';
+            o2.type = 'triangle';
+            o.frequency.value = f;
+            o2.frequency.value = f * 2.01;
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.exponentialRampToValueAtTime(i === notes.length - 1 ? 0.9 : 0.6, t + 0.012);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + (i === notes.length - 1 ? 1.4 : 0.55));
+            const g2 = ctx.createGain();
+            g2.gain.value = 0.18;
+            o.connect(g);
+            o2.connect(g2).connect(g);
+            g.connect(master);
+            o.start(t);
+            o2.start(t);
+            o.stop(t + 1.5);
+            o2.stop(t + 1.5);
+        });
+    } catch {
+        /* звук — не обязательная часть */
+    }
+}
+
+// ---------------------------------------------------------------------------
+// ПРЕВЬЮ НА ВЕСЬ ЭКРАН (клик по картинке в карточке и в подробностях)
+// ---------------------------------------------------------------------------
+
+let lightboxState = null;
+
+function closeImageLightbox() {
+    const lb = document.getElementById('sttgLightbox');
+    if (!lb) return;
+    lb.classList.remove('is-on');
+    document.removeEventListener('keydown', onLightboxKey, true);
+    setTimeout(() => lb.remove(), 220);
+    lightboxState = null;
+}
+
+function onLightboxKey(e) {
+    if (!lightboxState) return;
+    if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopPropagation();
+        closeImageLightbox();
+    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key.toLowerCase() === 'm' || e.key.toLowerCase() === 'ь') {
+        e.preventDefault();
+        e.stopPropagation();
+        if (lightboxState.frames.length > 1) {
+            lightboxState.frame = lightboxState.frame === 'mobile' ? 'desktop' : 'mobile';
+            paintLightbox();
+        }
+    }
+}
+
+function paintLightbox() {
+    const lb = document.getElementById('sttgLightbox');
+    if (!lb || !lightboxState) return;
+    const { theme, frame, frames } = lightboxState;
+    const src = frame === 'mobile' ? theme.files.previewMobile : theme.files.previewDesktop;
+    const img = lb.querySelector('.sttg-lb-img');
+    img.classList.remove('is-zoomed');
+    img.style.transformOrigin = '';
+    img.src = sanitizeUrl(src || '', { allowLocalHttp: true });
+    img.alt = theme.title;
+    lb.querySelector('.sttg-lb-title').textContent = theme.title;
+    lb.classList.toggle('is-mobile', frame === 'mobile');
+    lb.querySelectorAll('[data-lb-frame]').forEach(b => {
+        const on = b.getAttribute('data-lb-frame') === frame;
+        b.classList.toggle('is-on', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        b.hidden = frames.length < 2;
+    });
+}
+
+function openImageLightbox(themeId, frame = 'desktop') {
+    const theme = catalogData?.themes.find(t => t.id === themeId);
+    if (!theme) return;
+    const frames = ['desktop', 'mobile'].filter(f => (f === 'mobile' ? theme.files?.previewMobile : theme.files?.previewDesktop));
+    if (!frames.length) return;
+    lightboxState = { theme, frame: frames.includes(frame) ? frame : frames[0], frames };
+    document.getElementById('sttgLightbox')?.remove();
+    const lb = document.createElement('div');
+    lb.id = 'sttgLightbox';
+    lb.className = 'sttg-lightbox';
+    lb.setAttribute('role', 'dialog');
+    lb.setAttribute('aria-modal', 'true');
+    lb.setAttribute('aria-label', 'Превью на весь экран');
+    lb.innerHTML = `
+        <div class="sttg-lb-top">
+            <span class="sttg-lb-title"></span>
+            <div class="sttg-lb-frames" role="group" aria-label="ПК или телефон">
+                <button type="button" class="sttg-lb-btn" data-lb-frame="desktop">🖥 ПК</button>
+                <button type="button" class="sttg-lb-btn" data-lb-frame="mobile">📱 Телефон</button>
+            </div>
+            <button type="button" class="sttg-lb-btn sttg-lb-close" data-lb-close aria-label="Закрыть">✕</button>
+        </div>
+        <div class="sttg-lb-stage" data-lb-close>
+            <img class="sttg-lb-img" alt="" draggable="false" />
+        </div>
+        <div class="sttg-lb-hint">клик по картинке — приблизить · Esc — закрыть${frames.length > 1 ? ' · ← → — ПК / телефон' : ''}</div>`;
+    document.body.appendChild(lb);
+    paintLightbox();
+    const img = lb.querySelector('.sttg-lb-img');
+    lb.addEventListener('click', e => {
+        const t = e.target;
+        if (!(t instanceof Element)) return;
+        const fb = t.closest('[data-lb-frame]');
+        if (fb) {
+            lightboxState.frame = fb.getAttribute('data-lb-frame') === 'mobile' ? 'mobile' : 'desktop';
+            paintLightbox();
+            return;
+        }
+        if (t === img) {
+            // приблизить к месту клика / отдалить
+            const r = img.getBoundingClientRect();
+            img.style.transformOrigin = `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}% ${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`;
+            img.classList.toggle('is-zoomed');
+            return;
+        }
+        if (t.closest('[data-lb-close]')) closeImageLightbox();
+    });
+    img.addEventListener('pointermove', e => {
+        if (!img.classList.contains('is-zoomed')) return;
+        const r = img.parentElement.getBoundingClientRect();
+        img.style.transformOrigin = `${(((e.clientX - r.left) / r.width) * 100).toFixed(1)}% ${(((e.clientY - r.top) / r.height) * 100).toFixed(1)}%`;
+    });
+    document.addEventListener('keydown', onLightboxKey, true);
+    requestAnimationFrame(() => lb.classList.add('is-on'));
+}
 
 // ---------------------------------------------------------------------------
 // ОБЩИЕ СЧЁТЧИКИ ЛАЙКОВ И СКАЧИВАНИЙ
@@ -485,6 +654,7 @@ async function handleInstallOrApplyTheme(themeId, forceInstall = false) {
         saveSettings();
         updateUnreadBadges();
         setStatus(`Тема «${theme.title}» применена!`, 'success');
+        playApplyChime();
     } catch (err) {
         console.error('[Тематека] Ошибка применения темы:', err);
         setStatus(`Ошибка: ${err?.message || String(err)}`, 'error', 7000);
@@ -525,8 +695,42 @@ function renderModal() {
     if (!isOpen) return;
     syncDetectedLocalStThemes();
     const cat = catalogData || { title: 'Тематека · Themateka', authors: [], themes: [] };
+    const scrolls = rememberScroll(backdrop);
     backdrop.innerHTML = renderFullShowcaseHtml(cat, uiState);
     decorateSketchShell(backdrop);
+    restoreScroll(backdrop, scrolls);
+}
+
+/**
+ * Перерисовка витрины меняет innerHTML целиком, и все прокрутки сбрасывались наверх
+ * (переключение ПК/телефон, «Применить», открытие карточки). Запоминаем, где стоял
+ * каждый прокручиваемый блок, и возвращаем его на место после перерисовки.
+ */
+function scrollKey(el, root) {
+    if (el === root) return ':root';
+    const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).find(c => c.startsWith('sttg-')) : '';
+    return cls ? `.${cls}` : '';
+}
+
+function rememberScroll(root) {
+    const saved = [];
+    const all = [root, ...root.querySelectorAll('*')];
+    for (const el of all) {
+        if (el.scrollTop > 0 || el.scrollLeft > 0) {
+            const key = scrollKey(el, root);
+            if (key) saved.push([key, el.scrollTop, el.scrollLeft]);
+        }
+    }
+    return saved;
+}
+
+function restoreScroll(root, saved) {
+    for (const [key, top, left] of saved) {
+        const el = key === ':root' ? root : root.querySelector(key);
+        if (!el) continue;
+        el.scrollTop = top;
+        el.scrollLeft = left;
+    }
 }
 
 /**
@@ -608,6 +812,9 @@ async function onModalClick(e) {
 
     const actEl = target.closest('[data-sttg-act]');
     if (!actEl) return;
+    // ссылки и поля внутри кликабельной карточки работают сами по себе и не открывают её
+    const nativeEl = target.closest('a[href], input, select, textarea, label');
+    if (nativeEl && nativeEl !== actEl && actEl.contains(nativeEl)) return;
 
     const act = actEl.getAttribute('data-sttg-act');
 
@@ -627,6 +834,39 @@ async function onModalClick(e) {
         case 'toggle-source-panel':
             uiState.sourcePanelOpen = !uiState.sourcePanelOpen;
             renderModal();
+            break;
+
+        case 'toggle-anim-setting': {
+            const s = ensureSettingsObject();
+            s.animations = s.animations === false;
+            saveSettings();
+            syncExtensionSettingsPanel();
+            renderModal();
+            break;
+        }
+
+        case 'toggle-sound-setting': {
+            const s = ensureSettingsObject();
+            s.applySound = s.applySound === false;
+            saveSettings();
+            syncExtensionSettingsPanel();
+            renderModal();
+            if (s.applySound) playApplyChime();
+            break;
+        }
+
+        case 'test-sound':
+            playApplyChime();
+            break;
+
+        case 'toggle-wallpapers-default':
+            uiState.installWallpapers = !uiState.installWallpapers;
+            saveSettings();
+            renderModal();
+            break;
+
+        case 'zoom-image':
+            openImageLightbox(actEl.getAttribute('data-theme-id') || '', actEl.getAttribute('data-frame') === 'mobile' ? 'mobile' : 'desktop');
             break;
 
         case 'apply-url-preset': {
@@ -1109,43 +1349,26 @@ function mountExtensionSettingsPanel() {
                 </div>
 
                 <div class="sttg-ext-field">
-                    <label for="sttg_ext_catalog_preset">Источник каталога <code>catalog.json</code></label>
-                    <select id="sttg_ext_catalog_preset" class="text_pole margin0">
-                        <option value="github_raw" ${activePreset === 'github_raw' ? 'selected' : ''}>Авто: GitHub Raw → GitHub Pages → локальный фолбэк</option>
-                        <option value="github_pages" ${activePreset === 'github_pages' ? 'selected' : ''}>GitHub Pages → GitHub Raw → локальный фолбэк</option>
-                        <option value="local" ${activePreset === 'local' ? 'selected' : ''}>Только встроенный каталог (site/catalog.json)</option>
-                        <option value="custom" ${activePreset === 'custom' ? 'selected' : ''}>Свой URL (VPS / зеркало)</option>
-                    </select>
-                    <div class="flex-container flexnowrap alignitemscenter">
-                        <input id="sttg_ext_primary_url" type="url" class="text_pole flex1 margin0" placeholder="${escapeHtml(CATALOG_PRESET_URLS.githubRaw)}" value="${escapeHtml(s.primaryCatalogUrl || '')}" />
-                        <div id="sttg_ext_reload_btn" class="menu_button margin0 interactable" role="button" tabindex="0" title="Проверить и обновить каталог">
-                            <i class="fa-solid fa-rotate" aria-hidden="true"></i>
-                        </div>
-                    </div>
-                    <small>Цепочка: <code>raw.githubusercontent.com</code> (2 сек после пуша бота) → <code>sloppyvrush.github.io</code> → встроенный <code>site/catalog.json</code>.</small>
-                </div>
-
-                <div class="sttg-ext-field">
-                    <label for="sttg_ext_skin">Дизайн оболочки витрины</label>
+                    <label for="sttg_ext_skin">Дизайн витрины</label>
                     <select id="sttg_ext_skin" class="text_pole margin0">
                         <option value="sketch" ${s.skin !== 'bloom' ? 'selected' : ''}>✎ Скетчбук (как на сайте)</option>
-                        <option value="bloom" ${s.skin === 'bloom' ? 'selected' : ''}>📓 Картотека · Bloom (Арт-зин и папки)</option>
+                        <option value="bloom" ${s.skin === 'bloom' ? 'selected' : ''}>📓 Картотека</option>
                     </select>
                 </div>
 
-                <div class="sttg-ext-field">
-                    <label for="sttg_ext_notify">Уведомления о новых темах</label>
-                    <select id="sttg_ext_notify" class="text_pole margin0">
-                        <option value="all" ${s.notifyMode === 'all' ? 'selected' : ''}>Все новинки</option>
-                        <option value="subscribed" ${s.notifyMode === 'subscribed' ? 'selected' : ''}>Только избранные авторы</option>
-                        <option value="off" ${s.notifyMode === 'off' ? 'selected' : ''}>Выключены</option>
-                    </select>
-                </div>
+                <label class="checkbox_label sttg-ext-check" for="sttg_ext_anim">
+                    <input id="sttg_ext_anim" type="checkbox" ${s.animations !== false ? 'checked' : ''} />
+                    <span>Анимации в витрине</span>
+                </label>
+                <label class="checkbox_label sttg-ext-check" for="sttg_ext_sound">
+                    <input id="sttg_ext_sound" type="checkbox" ${s.applySound !== false ? 'checked' : ''} />
+                    <span>Звук, когда тема применилась</span>
+                </label>
 
-                <a id="sttg_ext_bug_btn" class="menu_button menu_button_icon margin0 sttg-ext-open-btn interactable" href="${escapeHtml(SLOPPY_HELPER_BOT_URL)}" target="_blank" rel="noopener noreferrer">
-                    <i class="fa-solid fa-bug" aria-hidden="true"></i>
-                    <span>🐞 Баг-репорт (@SloppyHelper_bot)</span>
-                </a>
+                <div id="sttg_ext_reload_btn" class="menu_button menu_button_icon margin0 interactable" role="button" tabindex="0" title="Проверить, нет ли новых тем">
+                    <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                    <span>Обновить каталог</span>
+                </div>
             </div>
         </div>
     </div>`;
@@ -1160,36 +1383,22 @@ function mountExtensionSettingsPanel() {
         e.preventDefault();
         await loadCatalog(true);
     });
-    document.getElementById('sttg_ext_catalog_preset')?.addEventListener('change', async e => {
-        const sel = /** @type {HTMLSelectElement} */ (e.target);
-        if (sel.value === 'custom') {
-            document.getElementById('sttg_ext_primary_url')?.focus();
-            return;
-        }
-        applyCatalogPresetToSettings(sel.value);
-        saveSettings();
-        await loadCatalog(true);
-    });
-    document.getElementById('sttg_ext_primary_url')?.addEventListener('change', async e => {
-        const inp = /** @type {HTMLInputElement} */ (e.target);
-        const sObj = ensureSettingsObject();
-        sObj.primaryCatalogUrl = sanitizeUrl(inp.value, { allowLocalHttp: true });
-        if (sObj.primaryCatalogUrl === CATALOG_PRESET_URLS.githubPages && !sObj.fallbackCatalogUrl) {
-            sObj.fallbackCatalogUrl = CATALOG_PRESET_URLS.githubRaw;
-        }
-        saveSettings();
-        await loadCatalog(true);
-    });
     document.getElementById('sttg_ext_skin')?.addEventListener('change', e => {
         const sel = /** @type {HTMLSelectElement} */ (e.target);
         uiState.skin = sel.value === 'bloom' ? 'bloom' : 'sketch';
         saveSettings();
         if (isOpen) renderModal();
     });
-    document.getElementById('sttg_ext_notify')?.addEventListener('change', e => {
-        const sel = /** @type {HTMLSelectElement} */ (e.target);
-        ensureSettingsObject().notifyMode = ['all', 'subscribed', 'off'].includes(sel.value) ? sel.value : 'all';
+    document.getElementById('sttg_ext_anim')?.addEventListener('change', e => {
+        ensureSettingsObject().animations = /** @type {HTMLInputElement} */ (e.target).checked;
         saveSettings();
+        if (isOpen) renderModal();
+    });
+    document.getElementById('sttg_ext_sound')?.addEventListener('change', e => {
+        const on = /** @type {HTMLInputElement} */ (e.target).checked;
+        ensureSettingsObject().applySound = on;
+        saveSettings();
+        if (on) playApplyChime();
     });
 }
 
@@ -1206,16 +1415,12 @@ function mountNativeEntryPoints() {
 
 function syncExtensionSettingsPanel() {
     const s = uiState.settings;
-    const presetSel = document.getElementById('sttg_ext_catalog_preset');
-    if (presetSel instanceof HTMLSelectElement) {
-        presetSel.value = detectCatalogUrlPreset(s.primaryCatalogUrl);
-    }
     const skinSel = document.getElementById('sttg_ext_skin');
     if (skinSel instanceof HTMLSelectElement) skinSel.value = uiState.skin;
-    const urlInp = document.getElementById('sttg_ext_primary_url');
-    if (urlInp instanceof HTMLInputElement) urlInp.value = s.primaryCatalogUrl || '';
-    const notSel = document.getElementById('sttg_ext_notify');
-    if (notSel instanceof HTMLSelectElement) notSel.value = s.notifyMode || 'all';
+    const anim = document.getElementById('sttg_ext_anim');
+    if (anim instanceof HTMLInputElement) anim.checked = s.animations !== false;
+    const snd = document.getElementById('sttg_ext_sound');
+    if (snd instanceof HTMLInputElement) snd.checked = s.applySound !== false;
 }
 
 function registerSlashCommands() {

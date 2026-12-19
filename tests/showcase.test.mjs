@@ -405,7 +405,12 @@ test('10. Брендинг «Тематека · Themateka», 0 иконок в 
     const bloomHtml = renderFullShowcaseHtml(cat, Object.assign({}, baseState, { skin: 'bloom' }));
     assert.equal(cat.botUrl, 'https://t.me/SloppyHelper_bot');
     assert.ok(darkHtml.includes('<span class="sttg-logo-word">Тематека</span>'));
-    assert.ok(darkHtml.includes('🐞 Баг-репорт (@SloppyHelper_bot)'));
+    assert.ok(darkHtml.includes('Баг-репорт ↗'), 'В подвале — ссылка «Баг-репорт ↗» на бота');
+    assert.ok(darkHtml.includes('Предложить тему ↗'), 'В подвале — «Предложить тему ↗» на бота');
+    assert.ok(darkHtml.includes('Слоппи ↗') && darkHtml.includes('href="https://t.me/sillysloppy"'), 'В подвале — канал Слоппи');
+    assert.ok(!darkHtml.includes('data-tab="submit"'), 'Вкладки отправки темы в расширении больше нет');
+    assert.ok(!darkHtml.includes('Предпросмотр'), 'Кнопки «Предпросмотр» больше нет: клик по карточке открывает подробности');
+    assert.ok(darkHtml.includes('data-sttg-act="zoom-image"'), 'Клик по превью открывает его на весь экран');
     assert.ok(bloomHtml.includes('<span class="sttg-logo-word">Themateka</span>'));
     assert.ok(bloomHtml.includes('THEMATEKA • ТЕМАТЕКА • SILLYTAVERN •'));
     assert.ok(bloomHtml.includes('https://t.me/SloppyHelper_bot'));
@@ -561,8 +566,8 @@ test('12. Ссылка на ТГ-канал креатора (ТГК), норм�
     assert.ok(authorsHtml.includes('✈ ТГК ↗'));
 
     const submitHtml = renderFullShowcaseHtml(cat, Object.assign({}, baseState, { activeTab: 'submit', detailThemeId: '' }));
-    assert.ok(submitHtml.includes('href="https://t.me/new_author_tgk"'), 'Живое превью конструктора должно сразу рендерить нормализованную ссылку ТГК');
-    assert.ok(submitHtml.includes('✈ ТГК ↗'));
+    assert.ok(submitHtml.includes('class="sttg-cards-grid"'), 'Старая вкладка «submit» открывает витрину');
+    assert.ok(!submitHtml.includes('sttg-submit-form'), 'Формы отправки темы в расширении нет');
 });
 
 test('13. 12 базовых категорий + динамическое подхватывание catalog.categories[] + поле meta.suggestedCategory', () => {

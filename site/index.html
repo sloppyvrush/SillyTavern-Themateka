@@ -13,19 +13,41 @@
     <script src="./js/splash-gate.js"></script>
 </head>
 <body>
-    <div class="splash" data-splash aria-hidden="true">
-        <div class="splash-in">
-            <svg class="splash-moon" viewBox="0 0 120 120">
-                <path class="sp-fill" d="M88 26 A40 40 0 1 0 92 94 A32 32 0 1 1 88 26 Z" />
-                <path class="sp-line" pathLength="1" d="M87 25 C 52 8, 14 34, 18 68 C 22 100, 62 116, 93 93" />
-                <path class="sp-line sp-l2" pathLength="1" d="M88 27 C 62 38, 58 78, 92 94" />
-            </svg>
-            <div class="splash-word">Тематека</div>
-            <svg class="splash-under" viewBox="0 0 300 16" preserveAspectRatio="none"><path class="sp-line" pathLength="1" d="M4 9 C 40 3, 70 13, 104 8 S 170 4, 206 10 S 268 12, 296 6" /></svg>
-            <div class="splash-sub">themateka · архив тем</div>
-            <div class="splash-note hand">открываю альбом<span class="sp-dots"><i>.</i><i>.</i><i>.</i></span></div>
+    <div class="splash" data-splash role="button" tabindex="0" aria-label="Заставка Тематеки. Нажми, чтобы пропустить">
+        <svg class="splash-defs" width="0" height="0" aria-hidden="true" focusable="false">
+            <filter id="sp-pencil" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+                <feColorMatrix type="saturate" values="0" />
+                <feConvolveMatrix order="3" kernelMatrix="-1 -1 -1 -1 8 -1 -1 -1 -1" preserveAlpha="true" />
+                <feComponentTransfer>
+                    <feFuncR type="linear" slope="4.2" intercept="0" />
+                    <feFuncG type="linear" slope="4" intercept="0" />
+                    <feFuncB type="linear" slope="4.4" intercept="0" />
+                </feComponentTransfer>
+            </filter>
+        </svg>
+        <div class="splash-glow"></div>
+        <svg class="splash-moon" viewBox="0 0 120 120" aria-hidden="true">
+            <path class="sp-fill" d="M88 26 A40 40 0 1 0 92 94 A32 32 0 1 1 88 26 Z" />
+            <path class="sp-line" pathLength="1" d="M87 25 C 52 8, 14 34, 18 68 C 22 100, 62 116, 93 93" />
+            <path class="sp-line sp-l2" pathLength="1" d="M88 27 C 62 38, 58 78, 92 94" />
+        </svg>
+        <div class="splash-stage" aria-hidden="true">
+            <div class="splash-fox">
+                <img class="sf-sketch" src="./art/mascot-hero.webp" alt="" decoding="async" />
+                <img class="sf-paint" src="./art/mascot-hero.webp" alt="" decoding="async" />
+                <span class="sf-shadow"></span>
+            </div>
+            <div class="splash-text">
+                <div class="splash-word">Тематека</div>
+                <svg class="splash-under" viewBox="0 0 300 16" preserveAspectRatio="none"><path class="sp-line" pathLength="1" d="M4 9 C 40 3, 70 13, 104 8 S 170 4, 206 10 S 268 12, 296 6" /></svg>
+                <div class="splash-sub">themateka · архив тем</div>
+                <div class="splash-drops"><i style="--c:#f2a7bd;--i:0"></i><i style="--c:#b8d4ea;--i:1"></i><i style="--c:#f4ede6;--i:2"></i><i style="--c:#a98fb6;--i:3"></i><i style="--c:#e7b66d;--i:4"></i><i style="--c:#eb5e91;--i:5"></i></div>
+                <div class="splash-note hand">листаю альбом<span class="sp-dots"><i>.</i><i>.</i><i>.</i></span></div>
+                <svg class="splash-progress" viewBox="0 0 300 12" preserveAspectRatio="none"><path class="sp-track" d="M3 6 C 60 3, 120 9, 180 5 S 260 7, 297 5" /><path class="sp-line sp-bar" pathLength="1" d="M3 6 C 60 3, 120 9, 180 5 S 260 7, 297 5" /></svg>
+            </div>
         </div>
-        <span class="splash-star s1">✦</span><span class="splash-star s2">✧</span><span class="splash-star s3">✦</span>
+        <span class="splash-star s1">✦</span><span class="splash-star s2">✧</span><span class="splash-star s3">✦</span><span class="splash-star s4">✧</span><span class="splash-star s5">✦</span>
+        <div class="splash-skip hand">нажми, чтобы пропустить</div>
     </div>
     <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
         <defs>
@@ -94,9 +116,9 @@
                 <div class="howto" hidden data-howto>
                     <div class="howto-card" data-sketch="box-hatch" data-seed="howto">
                         <ol>
-                            <li><span class="num" data-sketch="circle" data-seed="n1">1</span>В таверне открой <b>Extensions → Install extension</b>.</li>
-                            <li><span class="num" data-sketch="circle" data-seed="n2">2</span>Вставь ссылку <button type="button" class="link-copy" data-act="copy-install">github.com/sloppyvrush/SillyTavern-Themateka</button></li>
-                            <li><span class="num" data-sketch="circle" data-seed="n3">3</span>Ищи палитру <b>«Тематека»</b> в настройках, у волшебной палочки или в панели расширений.</li>
+                            <li><span class="num" data-sketch="circle" data-seed="n1">1</span><span class="step-t">В таверне открой <b>Расширения</b> (кубики на верхней панели) → <b>Install extension</b>.</span></li>
+                            <li><span class="num" data-sketch="circle" data-seed="n2">2</span><span class="step-t">Вставь ссылку и нажми <b>Install</b>:<button type="button" class="link-copy" data-act="copy-install" title="Нажми, чтобы скопировать"><span>https://github.com/sloppyvrush/SillyTavern-Themateka</span><span class="link-copy-ico" aria-hidden="true">⧉</span></button></span></li>
+                            <li><span class="num" data-sketch="circle" data-seed="n3">3</span><span class="step-t">Открой <b>волшебную палочку</b> 🪄 слева от поля ввода сообщения и выбери <b>«Тематека»</b>. Ещё она есть в панели «Расширения».</span></li>
                         </ol>
                     </div>
                 </div>
@@ -235,7 +257,14 @@
     </footer>
 
     <button type="button" class="helper" data-act="helper" aria-label="Лисичка-помощница" data-art-host>
-        <img alt="" data-art="mascot-avatar" />
+        <span class="helper-faces">
+            <img alt="" class="face face-base" data-art="mascot-avatar" />
+            <img alt="" class="face face-happy" data-art="mascot-avatar-happy" />
+            <img alt="" class="face face-wink" data-art="mascot-avatar-wink" />
+            <img alt="" class="face face-surprised" data-art="mascot-avatar-surprised" />
+            <img alt="" class="face face-talk" data-art="mascot-avatar-talk" />
+            <img alt="" class="face face-talk-open" data-art="mascot-avatar-talk-open" />
+        </span>
         <span class="helper-fallback" data-doodle="jar" data-seed="helper"></span>
         <span class="helper-ring" data-sketch="circle" data-seed="helper"></span>
     </button>

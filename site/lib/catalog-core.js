@@ -623,16 +623,11 @@ export function renderThemeCardHtml(card, state, styleLabels = STYLE_LABELS) {
     if (theme.isNew) {
         badges.push(`<span class="sttg-badge sttg-badge-new">${isUnreadNew ? '● NEW' : 'NEW'}</span>`);
     }
-    if (theme.isDemoCreator) {
-        badges.push(`<span class="sttg-badge sttg-badge-demo">Демо креатора</span>`);
-    }
+    // На превью — не больше двух коротких меток, чтобы не закрывать саму тему
     if (theme.features?.animated) {
-        badges.push(`<span class="sttg-badge sttg-badge-anim">⚡ Анимации</span>`);
-    } else {
-        badges.push(`<span class="sttg-badge sttg-badge-static">🧘 Без анимаций</span>`);
-    }
-    if (theme.features?.hasSplash) {
-        badges.push(`<span class="sttg-badge sttg-badge-splash">🎬 Заставка</span>`);
+        badges.push(`<span class="sttg-badge sttg-badge-anim">⚡ анимации</span>`);
+    } else if (theme.features?.hasSplash) {
+        badges.push(`<span class="sttg-badge sttg-badge-splash">🎬 заставка</span>`);
     }
 
     const stylePills = (theme.styles || [])
@@ -649,9 +644,10 @@ export function renderThemeCardHtml(card, state, styleLabels = STYLE_LABELS) {
         <div class="sttg-card-folder-ear">
             <span class="sttg-ear-code">${escapeHtml(folderEarLabel)}</span>
         </div>
-        <div class="sttg-card-sheet">
+        <div class="sttg-card-sheet" data-sttg-act="open-detail" data-theme-id="${escapeHtml(theme.id)}">
             <div class="sttg-card-media ${frame === 'mobile' ? 'is-mobile-frame' : 'is-desktop-frame'}">
-                <div class="sttg-card-media-click" data-sttg-act="open-detail" data-theme-id="${escapeHtml(theme.id)}" role="button" tabindex="0" aria-label="Подробнее о теме ${escapeHtml(theme.title)}">
+                <div class="sttg-card-media-click" data-sttg-act="zoom-image" data-theme-id="${escapeHtml(theme.id)}" data-frame="${frame === 'mobile' ? 'mobile' : 'desktop'}" role="button" tabindex="0" aria-label="Открыть превью «${escapeHtml(theme.title)}» на весь экран" title="Открыть на весь экран">
+                    <span class="sttg-zoom-hint" aria-hidden="true">⤢</span>
                     ${
                         safePreview
                             ? `<img class="sttg-card-img" src="${escapeHtml(safePreview)}" alt="${escapeHtml(theme.title)}" loading="lazy" />`
@@ -711,7 +707,6 @@ export function renderThemeCardHtml(card, state, styleLabels = STYLE_LABELS) {
                 </div>
 
                 <div class="sttg-card-actions">
-                    <button type="button" class="sttg-btn sttg-btn-ghost" data-sttg-act="open-detail" data-theme-id="${escapeHtml(theme.id)}">Предпросмотр</button>
                     ${primaryBtnHtml}
                 </div>
             </div>
@@ -855,6 +850,7 @@ export function renderInstalledTabHtml(catalog, state) {
 }
 
 export const SLOPPY_HELPER_BOT_URL = 'https://t.me/SloppyHelper_bot';
+export const SLOPPY_CHANNEL_URL = 'https://t.me/sillysloppy';
 
 /**
  * Рендерит вкладку «Предложить тему» — чистый и дружелюбный конструктор пакета для авторов (без технических галочек capabilities!).
@@ -1070,7 +1066,14 @@ export function renderDetailDrawerHtml(theme, allThemes, state, styleLabels = ST
 
             <div class="sttg-detail-grid">
                 <div class="sttg-detail-stage ${frame === 'mobile' ? 'is-mobile-stage' : 'is-desktop-stage'}">
-                    ${imgUrl ? `<img class="sttg-detail-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(theme.title)}" />` : ''}
+                    ${
+                        imgUrl
+                            ? `<button type="button" class="sttg-detail-zoom" data-sttg-act="zoom-image" data-theme-id="${escapeHtml(theme.id)}" data-frame="${frame === 'mobile' ? 'mobile' : 'desktop'}" title="Открыть на весь экран" aria-label="Открыть превью на весь экран">
+                                <img class="sttg-detail-img" src="${escapeHtml(imgUrl)}" alt="${escapeHtml(theme.title)}" />
+                                <span class="sttg-zoom-hint" aria-hidden="true">⤢ на весь экран</span>
+                            </button>`
+                            : ''
+                    }
                     ${
                         theme.files?.previewMobile
                             ? `<div class="sttg-frame-toggle sttg-detail-frame-toggle">
@@ -1161,9 +1164,8 @@ export function renderDetailDrawerHtml(theme, allThemes, state, styleLabels = ST
                                         hasUpdate
                                             ? `<button type="button" class="sttg-btn sttg-btn-update sttg-btn-lg" data-sttg-act="install-theme" data-theme-id="${escapeHtml(theme.id)}" data-force="1">Обновить и применить (v${escapeHtml(theme.version)})</button>`
                                             : isInstalled
-                                              ? `<button type="button" class="sttg-btn ${isActive ? 'sttg-btn-active' : 'sttg-btn-primary'} sttg-btn-lg" data-sttg-act="apply-theme" data-theme-id="${escapeHtml(theme.id)}">${isActive ? '✓ Тема уже активна (применить фон)' : 'Применить тему'}</button>
-                                                 <button type="button" class="sttg-btn sttg-btn-ghost" data-sttg-act="install-theme" data-theme-id="${escapeHtml(theme.id)}" data-force="1">Переустановить из витрины</button>`
-                                              : `<button type="button" class="sttg-btn sttg-btn-primary sttg-btn-lg" data-sttg-act="install-theme" data-theme-id="${escapeHtml(theme.id)}">⬇ Установить и применить</button>`
+                                              ? `<button type="button" class="sttg-btn ${isActive ? 'sttg-btn-active' : 'sttg-btn-primary'} sttg-btn-lg" data-sttg-act="apply-theme" data-theme-id="${escapeHtml(theme.id)}">${isActive ? '✓ Тема применена' : 'Применить'}</button>`
+                                              : `<button type="button" class="sttg-btn sttg-btn-primary sttg-btn-lg" data-sttg-act="install-theme" data-theme-id="${escapeHtml(theme.id)}">Установить</button>`
                                     }
                                 </div>
                             </div>`
@@ -1326,47 +1328,48 @@ export function detectCatalogUrlPreset(primaryUrl = '') {
 }
 
 /**
- * Рендерит всплывающую панель настроек источника каталога и уведомлений внутри самой витрины.
+ * Панель настроек витрины: дизайн, анимации, звук применения, обои по умолчанию, обновление каталога.
+ * Источник каталога и уведомления пользователю не показываются — это внутренняя кухня.
  */
-export function renderSourcePopoverHtml(settings) {
-    const activePreset = detectCatalogUrlPreset(settings?.primaryCatalogUrl);
+export function renderSettingsPanelHtml(settings = {}, skin = 'sketch', installWallpapers = true) {
+    const animOn = settings.animations !== false;
+    const soundOn = settings.applySound !== false;
+    const box = (act, on, label, hint = '') => `
+        <button type="button" class="sttg-set-toggle${on ? ' is-on' : ''}" data-sttg-act="${act}" aria-pressed="${on ? 'true' : 'false'}">
+            <span class="sttg-set-box" aria-hidden="true">${on ? '✓' : ''}</span>
+            <span class="sttg-set-text"><span class="sttg-set-label">${escapeHtml(label)}</span>${hint ? `<span class="sttg-set-hint">${escapeHtml(hint)}</span>` : ''}</span>
+        </button>`;
     return `
-    <div class="sttg-source-panel">
+    <div class="sttg-source-panel sttg-settings-panel">
         <div class="sttg-source-head">
-            <strong>⚙ Источник каталога и уведомления</strong>
+            <strong>Настройки</strong>
             <button type="button" class="sttg-icon-close" data-sttg-act="toggle-source-panel" aria-label="Закрыть настройки">✕</button>
         </div>
-        <div class="sttg-preset-row" role="group" aria-label="Пресеты источника каталога">
-            <span class="sttg-preset-caption">Быстрый пресет:</span>
-            <button type="button" class="sttg-chip${activePreset === 'github_raw' ? ' is-active' : ''}" data-sttg-act="apply-url-preset" data-preset="github_raw">Авто: GitHub Raw → Pages → локальный</button>
-            <button type="button" class="sttg-chip${activePreset === 'github_pages' ? ' is-active' : ''}" data-sttg-act="apply-url-preset" data-preset="github_pages">GitHub Pages → Raw → локальный</button>
-            <button type="button" class="sttg-chip${activePreset === 'local' ? ' is-active' : ''}" data-sttg-act="apply-url-preset" data-preset="local">Только локальный site/catalog.json</button>
+        <div class="sttg-settings-grid">
+            <div class="sttg-settings-col">
+                <span class="sttg-settings-caption">дизайн витрины</span>
+                <div class="sttg-skin-switcher" role="group" aria-label="Дизайн витрины">
+                    <button type="button" class="sttg-skin-btn${skin === 'sketch' ? ' is-active' : ''}" data-sttg-act="set-skin" data-skin="sketch" aria-pressed="${skin === 'sketch' ? 'true' : 'false'}">✎ Скетчбук</button>
+                    <button type="button" class="sttg-skin-btn${skin === 'bloom' ? ' is-active' : ''}" data-sttg-act="set-skin" data-skin="bloom" aria-pressed="${skin === 'bloom' ? 'true' : 'false'}">📓 Картотека</button>
+                </div>
+            </div>
+            <div class="sttg-settings-col">
+                <span class="sttg-settings-caption">поведение</span>
+                ${box('toggle-anim-setting', animOn, 'Анимации витрины', 'рисовашки, подлёты карточек, лисички')}
+                ${box('toggle-sound-setting', soundOn, 'Звук, когда тема применилась', 'тихий перезвон')}
+                ${soundOn ? '<button type="button" class="sttg-set-link" data-sttg-act="test-sound">♪ послушать</button>' : ''}
+                ${box('toggle-wallpapers-default', installWallpapers !== false, 'Ставить парные обои вместе с темой')}
+            </div>
         </div>
-        <div class="sttg-form-grid-2">
-            <div class="sttg-form-group">
-                <label class="sttg-label" for="sttgPrimaryUrl">1. Основной URL <code>catalog.json</code> (GitHub Raw / VPS)</label>
-                <input id="sttgPrimaryUrl" class="sttg-input" type="url" placeholder="${escapeHtml(CATALOG_PRESET_URLS.githubRaw)}" data-sttg-setting="primaryCatalogUrl" value="${escapeHtml(settings.primaryCatalogUrl || '')}" />
-            </div>
-            <div class="sttg-form-group">
-                <label class="sttg-label" for="sttgFallbackUrl">2. Резервный URL <code>catalog.json</code> (+ 3. авто-фолбэк <code>site/catalog.json</code>)</label>
-                <input id="sttgFallbackUrl" class="sttg-input" type="url" placeholder="${escapeHtml(CATALOG_PRESET_URLS.githubPages)}" data-sttg-setting="fallbackCatalogUrl" value="${escapeHtml(settings.fallbackCatalogUrl || '')}" />
-            </div>
-        </div>
-        <div class="sttg-source-bottom-row">
-            <div class="sttg-form-group">
-                <label class="sttg-label" for="sttgNotifyMode">Уведомления о новых темах при входе в Таверну</label>
-                <select id="sttgNotifyMode" class="sttg-select" data-sttg-setting="notifyMode">
-                    <option value="all" ${settings.notifyMode === 'all' ? 'selected' : ''}>Все новые темы</option>
-                    <option value="subscribed" ${settings.notifyMode === 'subscribed' ? 'selected' : ''}>Только избранные авторы</option>
-                    <option value="off" ${settings.notifyMode === 'off' ? 'selected' : ''}>Выключены</option>
-                </select>
-            </div>
-            <div class="sttg-source-actions">
-                <a class="sttg-btn sttg-btn-ghost" href="${escapeHtml(SLOPPY_HELPER_BOT_URL)}" target="_blank" rel="noopener noreferrer">🐞 Баг-репорт (@SloppyHelper_bot)</a>
-                <button type="button" class="sttg-btn sttg-btn-secondary-strong" data-sttg-act="reload-catalog">↻ Обновить каталог</button>
-            </div>
+        <div class="sttg-source-actions">
+            <button type="button" class="sttg-btn sttg-btn-secondary-strong" data-sttg-act="reload-catalog">↻ Обновить каталог</button>
         </div>
     </div>`;
+}
+
+/** @deprecated оставлено для совместимости: теперь это панель настроек. */
+export function renderSourcePopoverHtml(settings) {
+    return renderSettingsPanelHtml(settings, settings?.skin === 'bloom' ? 'bloom' : 'sketch', settings?.installWallpapersByDefault !== false);
 }
 
 /**
@@ -1374,7 +1377,8 @@ export function renderSourcePopoverHtml(settings) {
  */
 export function renderFullShowcaseHtml(catalog, state) {
     const skin = state.skin === 'bloom' ? 'bloom' : 'sketch';
-    const tab = state.activeTab || 'showcase';
+    // «Предложить тему» живёт только в боте: вкладки отправки в расширении больше нет
+    const tab = state.activeTab && state.activeTab !== 'submit' ? state.activeTab : 'showcase';
     const allThemes = Array.isArray(catalog?.themes) ? catalog.themes : [];
     const unreadCount = allThemes.filter(t => t.isNew && !state.seenIds.has(t.id)).length;
     const installedCount = allThemes.filter(t => Boolean(state.installedMap[t.id])).length;
@@ -1387,8 +1391,6 @@ export function renderFullShowcaseHtml(catalog, state) {
         tabBodyHtml = renderAuthorsTabHtml(catalog, state.subscribedAuthors);
     } else if (tab === 'installed') {
         tabBodyHtml = renderInstalledTabHtml(catalog, state);
-    } else if (tab === 'submit') {
-        tabBodyHtml = renderSubmitTabHtml(state.submitDraft, catalog, state.mode);
     } else {
         tabBodyHtml = renderBrowseTabHtml(catalog, state, false);
     }
@@ -1397,7 +1399,7 @@ export function renderFullShowcaseHtml(catalog, state) {
     const { styleLabels } = resolveCatalogCategories(catalog);
 
     return `
-    <div class="sttg-shell" data-sttg-skin="${skin}" data-sttg-mode="${escapeHtml(state.mode)}">
+    <div class="sttg-shell" data-sttg-skin="${skin}" data-sttg-mode="${escapeHtml(state.mode)}" data-sttg-anim="${state.settings?.animations === false ? 'off' : 'on'}">
         <header class="sttg-header">
             ${skin === 'bloom' ? renderBloomDecorHtml() : '<div class="sttg-sketch-decor" aria-hidden="true"></div>'}
 
@@ -1414,33 +1416,17 @@ export function renderFullShowcaseHtml(catalog, state) {
                 </div>
 
                 <div class="sttg-header-controls">
-                    <div class="sttg-skin-switcher" role="group" aria-label="Переключатель дизайна витрины">
-                        <button type="button"
-                                class="sttg-skin-btn${skin === 'sketch' ? ' is-active' : ''}"
-                                data-sttg-act="set-skin"
-                                data-skin="sketch"
-                                aria-pressed="${skin === 'sketch' ? 'true' : 'false'}">
-                            ✎ Скетчбук
-                        </button>
-                        <button type="button"
-                                class="sttg-skin-btn${skin === 'bloom' ? ' is-active' : ''}"
-                                data-sttg-act="set-skin"
-                                data-skin="bloom"
-                                aria-pressed="${skin === 'bloom' ? 'true' : 'false'}">
-                            📓 Картотека · Bloom
-                        </button>
-                    </div>
 
                     ${
                         state.mode === 'st'
-                            ? `<button type="button" class="sttg-icon-btn${state.sourcePanelOpen ? ' is-on' : ''}" data-sttg-act="toggle-source-panel" title="Настройки источника каталога и уведомлений" aria-label="Настройки витрины">⚙</button>
+                            ? `<button type="button" class="sttg-icon-btn${state.sourcePanelOpen ? ' is-on' : ''}" data-sttg-act="toggle-source-panel" title="Настройки витрины" aria-label="Настройки витрины">⚙</button>
                                <button type="button" class="sttg-icon-btn sttg-close-modal-btn" data-sttg-act="close-showcase" title="Закрыть витрину (Esc)" aria-label="Закрыть витрину">✕</button>`
                             : `<a class="sttg-btn sttg-btn-ghost" href="${escapeHtml(sanitizeUrl(catalog?.repoUrl || '', { allowLocalHttp: false }) || '#')}" target="_blank" rel="noopener noreferrer">GitHub расширения ↗</a>`
                     }
                 </div>
             </div>
 
-            ${state.mode === 'st' && state.sourcePanelOpen ? renderSourcePopoverHtml(state.settings) : ''}
+            ${state.mode === 'st' && state.sourcePanelOpen ? renderSettingsPanelHtml(state.settings, skin, state.installWallpapers) : ''}
 
             <nav class="sttg-tabs-nav" role="tablist" aria-label="Разделы витрины">
                 <button type="button" role="tab" aria-selected="${tab === 'showcase'}" class="sttg-tab sttg-tab-1${tab === 'showcase' ? ' is-active' : ''}" data-sttg-act="switch-tab" data-tab="showcase">
@@ -1463,9 +1449,6 @@ export function renderFullShowcaseHtml(catalog, state) {
                         </button>`
                         : ''
                 }
-                <button type="button" role="tab" aria-selected="${tab === 'submit'}" class="sttg-tab sttg-tab-5${tab === 'submit' ? ' is-active' : ''}" data-sttg-act="switch-tab" data-tab="submit">
-                    <span class="sttg-tab-label">+ Предложить тему</span>
-                </button>
             </nav>
         </header>
 
@@ -1475,8 +1458,9 @@ export function renderFullShowcaseHtml(catalog, state) {
             <footer class="sttg-footer-bar">
                 <span class="sttg-footer-brand">Тематека · Themateka</span>
                 <div class="sttg-footer-links">
-                    <a class="sttg-footer-link" href="${escapeHtml(sanitizeUrl(catalog?.botUrl || SLOPPY_HELPER_BOT_URL, { allowLocalHttp: false }) || SLOPPY_HELPER_BOT_URL)}" target="_blank" rel="noopener noreferrer">✈ Предложить тему (@SloppyHelper_bot)</a>
-                    <a class="sttg-footer-link" href="${escapeHtml(sanitizeUrl(catalog?.botUrl || SLOPPY_HELPER_BOT_URL, { allowLocalHttp: false }) || SLOPPY_HELPER_BOT_URL)}" target="_blank" rel="noopener noreferrer">🐞 Баг-репорт (@SloppyHelper_bot)</a>
+                    <a class="sttg-footer-link" href="${escapeHtml(sanitizeUrl(catalog?.botUrl || SLOPPY_HELPER_BOT_URL, { allowLocalHttp: false }) || SLOPPY_HELPER_BOT_URL)}" target="_blank" rel="noopener noreferrer" title="Отправить свою тему через бота">Предложить тему ↗</a>
+                    <a class="sttg-footer-link" href="${escapeHtml(sanitizeUrl(catalog?.botUrl || SLOPPY_HELPER_BOT_URL, { allowLocalHttp: false }) || SLOPPY_HELPER_BOT_URL)}" target="_blank" rel="noopener noreferrer" title="Сообщить об ошибке через бота">Баг-репорт ↗</a>
+                    <a class="sttg-footer-link" href="${escapeHtml(SLOPPY_CHANNEL_URL)}" target="_blank" rel="noopener noreferrer" title="Канал Слоппи">Слоппи ↗</a>
                     <a class="sttg-footer-link" href="${escapeHtml(sanitizeUrl(catalog?.repoUrl || 'https://github.com/sloppyvrush/SillyTavern-Themateka', { allowLocalHttp: false }) || 'https://github.com/sloppyvrush/SillyTavern-Themateka')}" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
                 </div>
             </footer>

@@ -2481,13 +2481,6 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
     filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4));
 }
 
-.sttg-sk-moon { right: 440px; top: 10px; width: 44px; height: 44px; transform: rotate(-12deg); }
-.sttg-sk-star.s1 { right: 500px; top: 52px; width: 18px; height: 18px; }
-.sttg-sk-star.s2 { right: 420px; top: 60px; width: 12px; height: 12px; }
-.sttg-sk-star.s3 { right: 610px; top: 14px; width: 14px; height: 14px; }
-.sttg-sk-jar { right: 540px; top: 8px; width: 40px; height: 42px; --dd-ink: #f4ede6; opacity: 0.9; }
-.sttg-sk-swatch { right: 650px; top: 26px; width: 44px; height: 44px; transform: rotate(-14deg); opacity: 0.85; }
-
 .sttg-shell[data-sttg-mode="web"] .sttg-sketch-decor { display: none; }
 
 /* Рисовашки встают в свободный промежуток между названием и кнопками — по ширине самой витрины */
@@ -2496,17 +2489,8 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
     container-name: sttg-header;
 }
 
-@container sttg-header (max-width: 1150px) {
-    .sttg-sketch-decor > .sttg-sk-swatch,
-    .sttg-sketch-decor > .sttg-sk-star.s3 { display: none; }
-    .sttg-sketch-decor > .sttg-sk-moon { right: 404px; }
-    .sttg-sketch-decor > .sttg-sk-jar { right: 462px; }
-    .sttg-sketch-decor > .sttg-sk-star.s1 { right: 450px; top: 54px; }
-    .sttg-sketch-decor > .sttg-sk-star.s2 { right: 398px; top: 58px; }
-}
-
-@container sttg-header (max-width: 940px) {
-    .sttg-sketch-decor > span { display: none; }
+@container sttg-header (max-width: 900px) {
+    .sttg-sk-charm { display: none; }
 }
 
 .sttg-shell[data-sttg-skin="sketch"] .sttg-logo-word {
@@ -3227,10 +3211,52 @@ body #sttgWebApp .sttg-shell .sttg-sort-group select.sttg-select {
     height: auto !important;
 }
 
-.sttg-sk-sleep {
+.sttg-sk-sleepy {
+    position: relative;
     display: block;
     width: min(260px, 70vw);
     margin: 0 auto;
+}
+
+.sttg-sk-sleep {
+    display: block;
+    width: 100%;
+    transform-origin: 50% 92%;
+    animation: sttg-sleep-breathe 3.8s ease-in-out infinite;
+}
+
+.sttg-zzz {
+    position: absolute;
+    left: 66%;
+    top: 4%;
+    width: 30%;
+    height: 30%;
+    pointer-events: none;
+}
+
+.sttg-zzz i {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    font: italic 600 18px/1 var(--sttg-font-serif, Georgia, serif) !important;
+    color: #b8d4ea;
+    text-shadow: 0 0 10px rgba(184, 212, 234, 0.6);
+    opacity: 0;
+    animation: sttg-zzz-float 3.6s ease-in infinite;
+}
+
+.sttg-zzz i:nth-child(2) { font-size: 23px !important; animation-delay: 1.2s; }
+.sttg-zzz i:nth-child(3) { font-size: 29px !important; color: #f2a7bd; animation-delay: 2.4s; }
+
+@keyframes sttg-sleep-breathe {
+    0%, 100% { transform: scale(1, 1); }
+    45% { transform: scale(1.012, 1.03); }
+}
+
+@keyframes sttg-zzz-float {
+    0% { opacity: 0; transform: translate(0, 0) rotate(-12deg) scale(0.6); }
+    15% { opacity: 0.95; }
+    100% { opacity: 0; transform: translate(38px, -58px) rotate(10deg) scale(1.1); }
 }
 
 .sttg-shell[data-sttg-skin="sketch"] .sttg-footer-bar {
@@ -3397,4 +3423,431 @@ body #sttgModalBackdrop .sttg-shell[data-sttg-skin="sketch"] textarea.sttg-texta
 
 @media (max-width: 520px) {
     .sttg-card-ledger-row { flex-wrap: wrap; gap: 6px 12px; }
+}
+
+
+/* =====================================================================
+   v3: шапка-гирлянда, настройки, кликабельные карточки, полный экран,
+   подвал со стрелочками, тост без сдвига страницы, выключатель анимаций
+   ===================================================================== */
+
+/* ---------- шапка: нить с подвесками и лунное свечение ---------- */
+.sttg-sk-glow {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    filter: blur(10px);
+}
+
+.sttg-sk-glow.g1 {
+    left: -60px;
+    top: -90px;
+    width: 420px;
+    height: 220px;
+    background: radial-gradient(closest-side, rgba(242, 167, 189, 0.16), transparent);
+}
+
+.sttg-sk-glow.g2 {
+    right: -40px;
+    top: -110px;
+    width: 380px;
+    height: 240px;
+    background: radial-gradient(closest-side, rgba(184, 212, 234, 0.16), transparent);
+}
+
+.sttg-sk-garland {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 60px;
+    overflow: visible;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent);
+}
+
+.sttg-sk-garland path {
+    fill: none;
+    stroke: rgba(244, 237, 230, 0.38);
+    stroke-width: 1.1;
+    stroke-dasharray: 7 3 14 2;
+    vector-effect: non-scaling-stroke;
+}
+
+.sttg-sk-charm {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: var(--w);
+    margin-left: calc(var(--w) / -2);
+    transform-origin: 50% 0;
+    animation: sttg-charm-sway 6.5s ease-in-out infinite;
+    animation-delay: var(--d);
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.45)) drop-shadow(0 0 8px rgba(184, 212, 234, 0.2));
+}
+
+.sttg-sk-charm-thread {
+    display: block;
+    width: 1px;
+    height: var(--len);
+    background: linear-gradient(180deg, rgba(244, 237, 230, 0.5), rgba(244, 237, 230, 0.7));
+}
+
+.sttg-sk-charm .dd {
+    width: var(--w);
+    height: var(--w);
+    margin-top: calc(var(--w) * -0.12);
+}
+
+@keyframes sttg-charm-sway {
+    0%, 100% { transform: rotate(-4deg); }
+    50% { transform: rotate(4deg); }
+}
+
+/* ---------- настройки ---------- */
+.sttg-settings-grid {
+    display: grid;
+    grid-template-columns: minmax(180px, 0.8fr) minmax(240px, 1.2fr);
+    gap: 18px 28px;
+    margin: 6px 0 14px;
+}
+
+.sttg-settings-col {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+}
+
+.sttg-settings-caption {
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    opacity: 0.6;
+}
+
+.sttg-set-toggle {
+    all: unset;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    cursor: pointer;
+    padding: 4px 0;
+}
+
+.sttg-set-box {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    margin-top: 1px;
+    border-radius: 4px 3px 5px 3px;
+    border: 1.5px solid currentColor;
+    font-size: 13px;
+    line-height: 1;
+    opacity: 0.85;
+}
+
+.sttg-set-toggle.is-on .sttg-set-box {
+    color: #f2a7bd;
+    opacity: 1;
+}
+
+.sttg-set-text {
+    display: grid;
+    gap: 1px;
+}
+
+.sttg-set-label {
+    font-size: 14px;
+}
+
+.sttg-set-hint {
+    font-size: 12px;
+    opacity: 0.6;
+}
+
+.sttg-set-link {
+    all: unset;
+    cursor: pointer;
+    margin: -4px 0 0 28px;
+    font-size: 12.5px;
+    color: #b8d4ea;
+    text-decoration: underline dashed;
+    text-underline-offset: 3px;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-settings-caption,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-set-label,
+.sttg-shell[data-sttg-skin="sketch"] .sttg-set-link {
+    font-family: var(--sttg-font-hand) !important;
+    letter-spacing: 0;
+    text-transform: none;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-settings-caption { font-size: 19px; color: #f2a7bd; opacity: 1; }
+.sttg-shell[data-sttg-skin="sketch"] .sttg-set-label { font-size: 19px; }
+.sttg-shell[data-sttg-skin="sketch"] .sttg-set-link { font-size: 17px; }
+
+@media (max-width: 640px) {
+    .sttg-settings-grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- карточка: клик по листу — подробности, по картинке — полный экран ---------- */
+.sttg-card-sheet[data-sttg-act="open-detail"] {
+    cursor: pointer;
+}
+
+.sttg-card-media-click {
+    cursor: zoom-in;
+}
+
+.sttg-zoom-hint {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    border-radius: 9px;
+    background: rgba(20, 12, 24, 0.72);
+    color: #f4ede6;
+    font-size: 15px;
+    line-height: 1;
+    opacity: 0;
+    transform: translateY(4px);
+    transition: opacity 0.2s, transform 0.2s;
+    pointer-events: none;
+}
+
+.sttg-card-media:hover .sttg-zoom-hint,
+.sttg-detail-zoom:hover .sttg-zoom-hint,
+.sttg-card-media-click:focus-visible .sttg-zoom-hint {
+    opacity: 1;
+    transform: none;
+}
+
+.sttg-card-media .sttg-frame-toggle {
+    z-index: 4;
+}
+
+.sttg-card-actions {
+    justify-content: center !important;
+}
+
+.sttg-card-actions > .sttg-btn {
+    min-width: 62%;
+    justify-content: center;
+}
+
+.sttg-detail-zoom {
+    all: unset;
+    position: relative;
+    display: block;
+    cursor: zoom-in;
+    border-radius: inherit;
+}
+
+.sttg-detail-zoom .sttg-zoom-hint {
+    min-width: 0;
+    font-size: 13px;
+}
+
+.sttg-detail-cta-row {
+    justify-content: center !important;
+}
+
+.sttg-detail-cta-row > .sttg-btn {
+    min-width: 60%;
+    justify-content: center;
+}
+
+/* ---------- полный экран превью ---------- */
+.sttg-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    background: rgba(10, 6, 13, 0.94);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    color: #f4ede6;
+    font-family: 'Onest', system-ui, sans-serif;
+    opacity: 0;
+    transition: opacity 0.2s ease;
+}
+
+.sttg-lightbox.is-on {
+    opacity: 1;
+}
+
+.sttg-lb-top {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+}
+
+.sttg-lb-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font: italic 600 22px/1.1 'Cormorant Garamond', Georgia, serif;
+}
+
+.sttg-lb-frames {
+    display: flex;
+    gap: 6px;
+}
+
+.sttg-lb-btn {
+    all: unset;
+    cursor: pointer;
+    padding: 7px 12px;
+    border-radius: 10px;
+    background: rgba(244, 237, 230, 0.08);
+    font-size: 13px;
+    transition: background 0.2s;
+}
+
+.sttg-lb-btn:hover { background: rgba(244, 237, 230, 0.16); }
+.sttg-lb-btn.is-on { background: #f2a7bd; color: #2a1626; }
+.sttg-lb-btn[hidden] { display: none; }
+
+.sttg-lb-close {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 16px;
+}
+
+.sttg-lb-stage {
+    display: grid;
+    place-items: center;
+    min-height: 0;
+    padding: 0 16px;
+    overflow: hidden;
+}
+
+.sttg-lb-img {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 10px;
+    box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.9);
+    cursor: zoom-in;
+    transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.2, 1);
+    user-select: none;
+}
+
+.sttg-lb-img.is-zoomed {
+    transform: scale(2.2);
+    cursor: zoom-out;
+}
+
+.sttg-lightbox.is-mobile .sttg-lb-img {
+    max-height: 100%;
+}
+
+.sttg-lb-hint {
+    padding: 10px 16px 14px;
+    text-align: center;
+    font-size: 12.5px;
+    opacity: 0.55;
+}
+
+/* ---------- подвал: ссылки со стрелочками ---------- */
+.sttg-footer-links {
+    flex-wrap: wrap;
+}
+
+/* ---------- тост поверх, без сдвига страницы вниз ---------- */
+.sttg-main-sheet {
+    position: relative;
+}
+
+.sttg-shell .sttg-status-toast {
+    position: sticky;
+    top: 10px;
+    z-index: 30;
+    width: fit-content;
+    max-width: min(560px, calc(100% - 24px));
+    margin: 0 auto -44px !important;
+    pointer-events: none;
+    animation: sttg-toast-in 0.35s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+
+@keyframes sttg-toast-in {
+    from { opacity: 0; transform: translateY(-8px) scale(0.96); }
+}
+
+/* ---------- выключатель анимаций ---------- */
+.sttg-shell[data-sttg-anim="off"] *,
+.sttg-shell[data-sttg-anim="off"] *::before,
+.sttg-shell[data-sttg-anim="off"] *::after {
+    animation: none !important;
+    transition: none !important;
+}
+
+/* ---------- карточка: название отдельной строкой над автором, аккуратные метки ---------- */
+.sttg-shell .sttg-card-head-row {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 6px !important;
+}
+
+.sttg-shell .sttg-card-head-row .sttg-card-title {
+    width: 100%;
+}
+
+.sttg-shell .sttg-card-badges-top {
+    gap: 6px !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-badges-top .sttg-badge {
+    padding: 3px 9px 4px !important;
+    font-size: 15px !important;
+    line-height: 1 !important;
+    background: rgba(20, 12, 24, 0.78) !important;
+    color: #f4ede6 !important;
+    border: 0 !important;
+    box-shadow: inset 0 0 0 1px rgba(244, 237, 230, 0.18) !important;
+    transform: none !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-badges-top .sttg-badge-new {
+    background: #f2a7bd !important;
+    color: #2a1626 !important;
+    box-shadow: none !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-media .sttg-frame-toggle {
+    padding: 3px !important;
+    gap: 2px !important;
+    border-radius: 10px !important;
+    background: rgba(20, 12, 24, 0.78) !important;
+    box-shadow: inset 0 0 0 1px rgba(244, 237, 230, 0.16) !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-card-media .sttg-frame-btn {
+    padding: 3px 9px !important;
+    border-radius: 8px !important;
+    font-size: 14px !important;
+}
+
+/* превью чётче: без размытия при масштабировании */
+.sttg-shell .sttg-card-img,
+.sttg-shell .sttg-detail-img {
+    image-rendering: auto;
+    backface-visibility: hidden;
+    transform: translateZ(0);
 }
