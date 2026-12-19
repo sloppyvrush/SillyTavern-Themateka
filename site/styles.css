@@ -4746,26 +4746,16 @@ html.has-scroller::-webkit-scrollbar {
     opacity: 0;
 }
 
-/* разговор: рот закрыт ↔ открыт, кадры без плавного перехода, чтобы не мылилось */
-.helper.is-talking .face-talk,
+/* разговор: база (рот закрыт) ↔ talk-open, кадры без плавного перехода, чтобы не мылилось */
 .helper.is-talking .face-talk-open {
     transition: none;
-}
-
-.helper.is-talking:not(.mood-wink, .mood-surprised):has(.face-talk.art-ready) .face-base,
-.helper.is-talking:not(.mood-wink, .mood-surprised):has(.face-talk.art-ready) .face-happy {
-    opacity: 0;
-}
-
-.helper.is-talking:not(.mood-wink, .mood-surprised) .face-talk.art-ready {
-    opacity: 1;
 }
 
 .helper.is-talking.mouth-open:not(.mood-wink, .mood-surprised) .face-talk-open.art-ready {
     opacity: 1;
 }
 
-.helper.is-talking.mouth-open:not(.mood-wink, .mood-surprised):has(.face-talk-open.art-ready) .face-talk {
+.helper.is-talking:not(.mood-wink, .mood-surprised) .face-happy {
     opacity: 0;
 }
 
@@ -4914,5 +4904,27 @@ html.has-scroller::-webkit-scrollbar {
     .howto-card .link-copy {
         font-size: 12px;
         padding: 6px 8px;
+    }
+}
+
+/* кружок помощницы чуть крупнее, чтобы эмоции читались */
+.helper {
+    width: 74px;
+    height: 74px;
+}
+
+.bubble {
+    right: 106px;
+    bottom: 50px;
+}
+
+@media (max-width: 760px) {
+    .helper {
+        width: 64px;
+        height: 64px;
+    }
+
+    .bubble {
+        right: 92px;
     }
 }
