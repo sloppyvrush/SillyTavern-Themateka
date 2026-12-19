@@ -3578,21 +3578,49 @@ html.splash-on:not(.splash-done) body {
     object-fit: contain;
 }
 
-/* карандашный набросок: обесцвеченный, светлый, с дрожащим контуром */
-.sf-sketch {
-    filter: url(#sp-pencil);
-    opacity: 0;
-    mix-blend-mode: screen;
-    animation: sp-sketch 1.2s ease 0.2s forwards;
+/* цвет проявляется сверху вниз за кисточкой (--wipe двигает splash-draw.js) */
+.sf-paint {
+    --wipe: -6%;
+    -webkit-mask-image: linear-gradient(172deg, #000 calc(var(--wipe) - 16%), rgba(0, 0, 0, 0.6) calc(var(--wipe) - 7%), transparent var(--wipe));
+    mask-image: linear-gradient(172deg, #000 calc(var(--wipe) - 16%), rgba(0, 0, 0, 0.6) calc(var(--wipe) - 7%), transparent var(--wipe));
 }
 
-/* цвет «закрашивается» кистью снизу справа, где лежит кисточка */
-.sf-paint {
-    --sp-r: 0%;
-    -webkit-mask-image: radial-gradient(circle at 72% 92%, #000 var(--sp-r), transparent calc(var(--sp-r) + 14%));
-    mask-image: radial-gradient(circle at 72% 92%, #000 var(--sp-r), transparent calc(var(--sp-r) + 14%));
-    filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 22px rgba(242, 167, 189, 0.22));
-    animation: sp-paint 1.9s cubic-bezier(0.45, 0, 0.2, 1) 1.1s forwards;
+.sf-draw {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.sd-guides path {
+    fill: none;
+    stroke: rgba(184, 212, 234, 0.5);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-dasharray: 1;
+}
+
+.sd-strokes path {
+    fill: none;
+    stroke: #f4ece8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.sd-strokes path.is-face {
+    stroke: #fbf3ef;
+}
+
+.sd-tool {
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    filter: drop-shadow(0 10px 12px rgba(0, 0, 0, 0.5));
+}
+
+.splash-fox {
+    filter: drop-shadow(0 18px 26px rgba(0, 0, 0, 0.45));
 }
 
 .sf-shadow {
@@ -3750,8 +3778,6 @@ html.splash-calm .splash {
 @keyframes sp-write { to { clip-path: inset(-10% -6% -10% 0); } }
 @keyframes sp-fade { to { opacity: 1; } }
 @keyframes sp-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-@keyframes sp-sketch { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 100% { opacity: 0.9; clip-path: inset(0 0 0 0); } }
-@keyframes sp-paint { to { --sp-r: 130%; } }
 @keyframes sp-drop { to { opacity: 1; transform: none; } }
 @keyframes sp-breathe { 50% { scale: 1.08; opacity: 0.8; } }
 @keyframes sp-pulse { 50% { color: rgba(244, 237, 230, 0.82); } }
@@ -4566,19 +4592,19 @@ html.has-scroller::-webkit-scrollbar {
 
 .sc-ink {
     stroke: color-mix(in srgb, var(--rose) calc(100% - var(--p) * 45%), var(--ice));
-    stroke-width: 2.2;
+    stroke-width: 2.4;
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    filter: drop-shadow(0 0 4px rgba(242, 167, 189, 0.55));
+    filter: drop-shadow(0 0 3px rgba(242, 167, 189, 0.45));
 }
 
 .scroller-thumb {
     position: absolute;
     left: 50%;
     top: 0;
-    width: 34px;
-    height: 34px;
-    margin-left: -17px;
+    width: 24px;
+    height: 66px;
+    margin-left: -12px;
     cursor: grab;
     touch-action: none;
     will-change: transform;
@@ -4588,32 +4614,27 @@ html.has-scroller::-webkit-scrollbar {
     cursor: grabbing;
 }
 
-.scroller-moon {
+.scroller-pencil {
+    display: block;
     width: 100%;
     height: 100%;
     overflow: visible;
-    filter: drop-shadow(0 0 calc(4px + var(--p) * 10px) rgba(233, 243, 255, calc(0.35 + var(--p) * 0.4)));
+    filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 8px rgba(242, 167, 189, calc(0.15 + var(--p) * 0.35)));
     transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
-.scroller-thumb:hover .scroller-moon,
-.scroller.is-drag .scroller-moon {
-    transform: scale(1.18) rotate(-12deg);
+.sp-wobble {
+    transform-origin: 0 4px;
+    transition: transform 0.25s ease-out;
 }
 
-.sc-dark {
-    fill: #2a1f30;
+.sp-body {
+    fill: color-mix(in srgb, var(--rose) calc(100% - var(--p) * 55%), var(--ice));
 }
 
-.sc-lit {
-    fill: var(--pearl);
-}
-
-.sc-ring {
-    fill: none;
-    stroke: rgba(244, 237, 230, 0.45);
-    stroke-width: 0.8;
-    stroke-dasharray: 3 2.2 6 1.8;
+.scroller-thumb:hover .scroller-pencil,
+.scroller.is-drag .scroller-pencil {
+    transform: scale(1.15);
 }
 
 .scroller-label {
@@ -4651,9 +4672,9 @@ html.has-scroller::-webkit-scrollbar {
     }
 
     .scroller-thumb {
-        width: 22px;
-        height: 22px;
-        margin-left: -11px;
+        width: 15px;
+        height: 42px;
+        margin-left: -7.5px;
     }
 
     .scroller-label {
@@ -4759,22 +4780,28 @@ html.has-scroller::-webkit-scrollbar {
     opacity: 0;
 }
 
-/* пока нет кадров с открытым ротиком — мордочка легонько подпрыгивает в такт словам */
-.helper.is-talking .helper-faces {
+/* «говорит»: качается сама картинка внутри круга, круг стоит на месте — никаких пустых щелей */
+.helper .face {
+    transform: scale(1.16);
+    transform-origin: 50% 38%;
+}
+
+.helper.is-talking .face {
     animation: talk-bob 0.26s ease-in-out infinite alternate;
 }
 
-.helper:hover .helper-faces {
-    transform: scale(1.04);
-    transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1);
+.helper-faces {
+    background:
+        radial-gradient(circle at 50% 30%, rgba(255, 236, 244, 0.55), transparent 55%),
+        radial-gradient(circle at 50% 75%, #c98aa6, #7a5476 70%, #4a3350);
 }
 
 @keyframes talk-bob {
     from {
-        transform: translateY(0) scaleY(1);
+        transform: scale(1.16) translateY(0);
     }
     to {
-        transform: translateY(-1.5px) scaleY(1.025);
+        transform: scale(1.18) translateY(-1.2px);
     }
 }
 
@@ -4922,5 +4949,251 @@ html.has-scroller::-webkit-scrollbar {
 
     .bubble {
         right: 92px;
+    }
+}
+
+/* ---------- полноэкранный просмотр на телефоне: «повернуть» превью ПК боком ---------- */
+.lb-rotate {
+    display: none;
+}
+
+@media (max-width: 760px) {
+    .lightbox:not(.is-mobile-frame) .lb-rotate {
+        display: inline-flex;
+    }
+
+    .lightbox.is-rot:not(.is-mobile-frame) .lb-slide .lb-pc img {
+        max-width: none;
+        max-height: none;
+        width: calc(100dvh - 250px);
+        height: auto;
+        max-width: calc(100dvh - 250px);
+    }
+
+    .lightbox.is-rot:not(.is-mobile-frame) .lb-slide .lb-pc {
+        transform: rotate(90deg);
+    }
+
+    .lightbox.is-rot .lb-rotate {
+        background: rgba(242, 167, 189, 0.2);
+        color: var(--pearl);
+    }
+
+    .lb-tools {
+        flex-wrap: wrap;
+        row-gap: 6px;
+    }
+}
+
+/* =====================================================================
+   ТЕЛЕФОН v4: всё по центру, без наклонов и «подпрыгиваний» при листании
+   ===================================================================== */
+@media (max-width: 760px) {
+    /* высота экрана на телефоне меняется вместе с адресной строкой — не привязываемся к ней */
+    .hero {
+        min-height: 0;
+    }
+
+    /* при листании блоки только проявляются, без сдвигов и поворотов */
+    [data-reveal],
+    [data-reveal].is-in,
+    .card[data-reveal],
+    .card[data-reveal].is-in {
+        transform: none !important;
+        transition: opacity 0.5s ease !important;
+    }
+
+    .author:nth-child(n) .author-paper,
+    .mini-in,
+    .ribbon-head h2,
+    .section-note,
+    .stamp,
+    .persona img,
+    .persona img.art-ready,
+    .still-letter,
+    .still-sw,
+    .still-brush {
+        transform: none !important;
+        rotate: none !important;
+    }
+
+    .still-letter,
+    .still-brush {
+        animation: none !important;
+    }
+
+    /* герой по центру */
+    .hero-text {
+        text-align: center;
+    }
+
+    .hero-kicker,
+    .hero-lead {
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .hero-underline {
+        margin: 4px auto 22px;
+    }
+
+    .hero-cta {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    .hero-cta .btn {
+        width: min(320px, 100%);
+        justify-content: center;
+    }
+
+    .hero-stats {
+        justify-content: center;
+    }
+
+    .howto {
+        text-align: left;
+    }
+
+    /* заголовки разделов по центру */
+    .section-head,
+    .ribbon-head {
+        justify-content: center;
+        text-align: center;
+    }
+
+    .section-head {
+        flex-direction: column;
+        align-items: center;
+    }
+
+    /* карточки авторов по центру */
+    .author-paper {
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+    }
+
+    .author-actions {
+        justify-content: center;
+    }
+
+    .card-top {
+        align-items: center;
+        text-align: center;
+    }
+
+    .card-meta,
+    .card-stats,
+    .card-actions {
+        justify-content: center;
+    }
+
+    .steps li {
+        text-align: left;
+    }
+}
+
+/* ---------- персона у авторов: живой стикер ---------- */
+.persona {
+    --float: 0px;
+}
+
+.persona img.art-ready {
+    animation: persona-float 6s ease-in-out infinite;
+    transition: transform 0.5s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.4s;
+    cursor: pointer;
+}
+
+.persona:hover img.art-ready {
+    animation-play-state: paused;
+    transform: rotate(-1deg) translateY(-8px) scale(1.03);
+    filter: drop-shadow(0 30px 34px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 22px rgba(242, 167, 189, 0.28));
+}
+
+.persona::before,
+.persona::after {
+    content: '✦';
+    position: absolute;
+    z-index: 2;
+    color: var(--pearl);
+    text-shadow: 0 0 10px currentColor;
+    opacity: 0;
+    pointer-events: none;
+    animation: sp-twinkle 3.2s ease-in-out infinite;
+}
+
+.persona::before {
+    left: 6%;
+    top: 12%;
+    font-size: 16px;
+}
+
+.persona::after {
+    right: 4%;
+    top: 34%;
+    font-size: 12px;
+    color: var(--rose);
+    animation-delay: 1.6s;
+}
+
+@keyframes persona-float {
+    0%,
+    100% {
+        transform: rotate(-2.5deg) translateY(0);
+    }
+    50% {
+        transform: rotate(-1.5deg) translateY(-6px);
+    }
+}
+
+@media (max-width: 760px) {
+    /* полный рост на телефоне слишком крупный — до поясного стикера прячем */
+    .persona,
+    .persona.has-art {
+        display: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .persona img.art-ready,
+    .persona::before,
+    .persona::after {
+        animation: none;
+    }
+}
+
+@media (max-width: 760px) {
+    .view-tabs,
+    .sorts,
+    .variants,
+    .card-meta .tags,
+    .submit-cta,
+    .foot-links {
+        justify-content: center;
+    }
+
+    .grid-meta,
+    .submit-body > .section-title,
+    .submit-body > .section-note,
+    .foot-inner,
+    .foot-brand {
+        text-align: center;
+    }
+
+    .submit-head,
+    .submit-body .section-head {
+        align-items: center;
+        text-align: center;
+    }
+
+    .foot-brand .logo-text {
+        align-items: center;
+    }
+
+    .foot-brand {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
     }
 }

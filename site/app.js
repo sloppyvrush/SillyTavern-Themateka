@@ -605,13 +605,26 @@ function themeById(id) {
     return state.catalog.themes.find(t => t.id === id);
 }
 
+function themeFamily(id) {
+    const t = themeById(id);
+    if (!t) return [];
+    if (!t.series?.id) return [t];
+    return state.catalog.themes.filter(x => x.series?.id === t.series.id).sort((a, b) => (a.series?.order || 0) - (b.series?.order || 0));
+}
+
 function openFromList(list, id, frame = 'desktop') {
     const idx = Math.max(0, list.findIndex(t => t.id === id));
     openLightbox(list, idx, frame);
 }
 
 function scrollToGrid() {
-    $('#showcase')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    // мягко подводим к самим карточкам (чуть ниже фильтров), а не к началу раздела
+    const grid = $('[data-grid]') || $('#showcase');
+    if (!grid) return;
+    const head = document.querySelector('.top')?.getBoundingClientRect().height || 64;
+    const top = grid.getBoundingClientRect().top + scrollY - head - 70;
+    if (Math.abs(top - scrollY) < 40) return;
+    window.scrollTo({ top: Math.max(0, top), behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 }
 
 async function copyInstall() {
@@ -750,14 +763,14 @@ document.addEventListener('click', e => {
             break;
         }
         case 'open': {
+            // листаются только картинки этой темы: её ПК/телефон и перекрасы той же серии
             const id = el.getAttribute('data-theme-id') || '';
-            const list = state.filters.expandSeries ? currentList() : expandForLightbox(currentCards());
-            openFromList(list, id, 'desktop');
+            openFromList(themeFamily(id), id, el.getAttribute('data-frame') === 'mobile' ? 'mobile' : 'desktop');
             break;
         }
         case 'ribbon-open': {
             const id = el.getAttribute('data-theme-id') || '';
-            openFromList(expandForLightbox(ribbonCards()), id, 'desktop');
+            openFromList(themeFamily(id), id, 'desktop');
             break;
         }
         case 'draft-color':
@@ -979,7 +992,7 @@ async function boot() {
     const m = /theme=([a-z0-9_-]+)/i.exec(location.hash);
     if (m && themeById(m[1])) {
         const frame = /frame=mobile/.test(location.hash) ? 'mobile' : 'desktop';
-        openFromList(filterAndSortThemes(state.catalog.themes, createDefaultFilters()), m[1], frame);
+        openFromList(themeFamily(m[1]), m[1], frame);
     }
 }
 

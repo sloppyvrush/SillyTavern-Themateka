@@ -1,8 +1,8 @@
 /* =====================================================================
-   Свой ползунок прокрутки: карандашная нить по правому краю,
-   пройденная часть закрашена розовыми чернилами, а ползунок — луна,
-   которая растёт от тонкого серпика наверху до полной луны внизу.
-   Тянется мышкой, клик по нити прыгает туда, рядом всплывает название раздела.
+   Свой ползунок прокрутки: по правому краю идёт пунктир, а ползунок —
+   карандаш, который сам «прорисовывает» за собой линию, пока листаешь.
+   При быстрой прокрутке он наклоняется, на остановке чуть покачивается.
+   Тянется мышкой, клик по пунктиру прыгает туда, рядом — название раздела.
    ===================================================================== */
 
 const SECTIONS = [
@@ -40,28 +40,31 @@ export function initScroller() {
             <path class="sc-ink" pathLength="1" />
         </svg>
         <div class="scroller-thumb">
-            <svg viewBox="-20 -20 40 40" class="scroller-moon">
-                <defs>
-                    <mask id="sc-moon-mask">
-                        <rect x="-20" y="-20" width="40" height="40" fill="#fff" />
-                        <circle class="sc-shadow" cx="-6" cy="-2" r="11" fill="#000" />
-                    </mask>
-                </defs>
-                <circle r="11" class="sc-dark" />
-                <circle r="11" class="sc-lit" mask="url(#sc-moon-mask)" />
-                <circle r="11.6" class="sc-ring" />
+            <svg viewBox="-14 -92 28 100" class="scroller-pencil">
+                <g class="sp-wobble">
+                    <path d="M0 6 L-6.5 -16 L6.5 -16 Z" fill="#e8c9a0"/>
+                    <path d="M0 6 L-2.4 -1.6 L2.4 -1.6 Z" fill="#3a2b33"/>
+                    <path d="M-6.5 -16 L-4.3 -18 L-2.2 -16 L0 -18 L2.2 -16 L4.3 -18 L6.5 -16" fill="none" stroke="#f2a7bd" stroke-width="1.4" stroke-linejoin="round"/>
+                    <rect x="-6.5" y="-74" width="13" height="57" rx="1.5" class="sp-body"/>
+                    <rect x="-6.5" y="-74" width="4.3" height="57" fill="#fff" opacity="0.28"/>
+                    <rect x="2.2" y="-74" width="4.3" height="57" fill="#000" opacity="0.16"/>
+                    <rect x="-7" y="-84" width="14" height="11" rx="1.6" fill="#cfd6df"/>
+                    <path d="M-7 -80.5 H7 M-7 -77 H7" stroke="#9aa3ad" stroke-width="1"/>
+                    <rect x="-6.5" y="-92" width="13" height="9" rx="4.5" fill="#eb8fae"/>
+                </g>
             </svg>
-            <span class="scroller-label hand"></span>
-        </div>`;
+            <span class="scroller-label hand"></span>        </div>`;
     document.body.append(el);
 
     const svg = el.querySelector('.scroller-track');
     const base = el.querySelector('.sc-base');
     const ink = el.querySelector('.sc-ink');
     const thumb = el.querySelector('.scroller-thumb');
-    const shadow = el.querySelector('.sc-shadow');
+    const wobble = el.querySelector('.sp-wobble');
+    let lastY = scrollY;
+    let lean = 0;
     const label = el.querySelector('.scroller-label');
-    const THUMB = matchMedia("(hover: none), (max-width: 760px)").matches ? 22 : 34;
+    const THUMB = matchMedia("(hover: none), (max-width: 760px)").matches ? 42 : 66; // высота карандаша, кончик внизу
     let trackH = 0;
     let dragging = false;
     let dragOffset = 0;
@@ -92,13 +95,21 @@ export function initScroller() {
         const p = Math.min(1, Math.max(0, scrollY / maxScroll()));
         const y = p * (trackH - THUMB);
         thumb.style.transform = `translateY(${y.toFixed(1)}px)`;
-        ink.style.strokeDashoffset = String(1 - p);
-        // фаза луны: тень уезжает влево-вверх — серпик растёт до полной луны
-        const dx = -3.5 - p * 25;
-        shadow.setAttribute('cx', dx.toFixed(2));
-        shadow.setAttribute('cy', (-2 - p * 4).toFixed(2));
+        // линия прорисована ровно до кончика карандаша
+        const tip = trackH ? (y + THUMB - 2) / trackH : 0;
+        ink.style.strokeDashoffset = String(1 - Math.min(1, tip));
+        // наклон от скорости прокрутки: вниз — кончик отстаёт, вверх — наоборот
+        const v = scrollY - lastY;
+        lastY = scrollY;
+        lean = Math.max(-16, Math.min(16, lean * 0.6 + v * 0.35));
+        wobble.style.transform = `rotate(${(-lean).toFixed(2)}deg)`;
         el.style.setProperty('--p', p.toFixed(3));
         label.textContent = sectionAt(scrollY);
+        clearTimeout(paint.settle);
+        paint.settle = setTimeout(() => {
+            lean = 0;
+            wobble.style.transform = 'rotate(0deg)';
+        }, 140);
     }
 
     function wake() {

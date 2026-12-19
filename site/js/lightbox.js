@@ -54,6 +54,7 @@ function skeleton() {
                     <button type="button" data-lb="frame" data-frame="desktop">ПК</button>
                     <button type="button" data-lb="frame" data-frame="mobile">Телефон</button>
                 </div>
+                <button type="button" class="lb-tool lb-rotate" data-lb="rotate" title="Повернуть превью ПК на весь экран телефона">⟳ повернуть</button>
                 <button type="button" class="lb-tool" data-lb="zoom" title="Лупа (Z)">лупа</button>
                 <button type="button" class="lb-tool" data-lb="info" title="Подробности (I)">инфо</button>
                 <button type="button" class="lb-tool" data-lb="share" title="Скопировать ссылку">ссылка</button>
@@ -211,6 +212,7 @@ function setFrame(fr) {
     if (fr === 'mobile' && !cur()?.files.previewMobile) return;
     if (fr === frame) return;
     frame = fr;
+    root.classList.toggle('is-mobile-frame', fr === 'mobile');
     showSlide(0);
 }
 
@@ -219,6 +221,8 @@ export function openLightbox(items, i = 0, fr = 'desktop') {
     list = items;
     index = Math.max(0, Math.min(i, items.length - 1));
     frame = fr;
+    root.classList.remove('is-rot');
+    root.classList.toggle('is-mobile-frame', fr === 'mobile');
     visited = new Set();
     lastFocus = document.activeElement;
     root.hidden = false;
@@ -295,6 +299,10 @@ export function initLightbox(opts = {}) {
         } else if (a === 'zoom') {
             zoom = zoom.s > 1 ? { s: 1, x: 0, y: 0 } : { s: 2.2, x: 0, y: 0 };
             applyZoom();
+        } else if (a === 'rotate') {
+            // на телефоне превью ПК можно положить «боком» — так оно занимает весь экран
+            resetZoom();
+            root.classList.toggle('is-rot');
         } else if (a === 'share') void share();
     });
 
