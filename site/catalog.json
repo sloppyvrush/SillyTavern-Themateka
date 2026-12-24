@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.24-4",
+  "catalogVersion": "2026.12.24-5",
   "updatedAt": "2026-12-24T21:13:32Z",
   "title": "Тематека · Themateka — Витрина тем SillyTavern",
   "botUrl": "https://t.me/SloppyHelper_bot",
@@ -1472,9 +1472,30 @@
             "type": "image",
             "src": "themes/vedmin-chas-travnitsa-nochnoy-sbor/preview-desktop.jpg",
             "label": "Превью"
+          },
+          {
+            "kind": "other",
+            "type": "image",
+            "src": "themes/vedmin-chas-travnitsa-nochnoy-sbor/preview-2.jpg",
+            "label": "Уведомления"
           }
         ],
-        "wallpapers": [],
+        "wallpapers": [
+          {
+            "id": "vedmin-chas-travnitsa-nochnoy-sbor-wp-1",
+            "label": "Ночной сбор (ПК)",
+            "src": "themes/vedmin-chas-travnitsa-nochnoy-sbor/bg-desktop.jpg",
+            "device": "desktop",
+            "filename": "Ведьмин час · Травница (Ночной сбор).jpg"
+          },
+          {
+            "id": "vedmin-chas-travnitsa-nochnoy-sbor-wp-2",
+            "label": "Ночной сбор (Телефон)",
+            "src": "themes/vedmin-chas-travnitsa-nochnoy-sbor/bg-mobile.jpg",
+            "device": "mobile",
+            "filename": "Ведьмин час · Травница (Ночной сбор, телефон).jpg"
+          }
+        ],
         "sizeBytes": 351783,
         "splash": {
           "kind": "splash",
@@ -1482,7 +1503,9 @@
           "src": "themes/vedmin-chas-travnitsa/splash.mp4",
           "poster": "themes/vedmin-chas-travnitsa-nochnoy-sbor/preview-desktop.jpg",
           "label": "Заставка"
-        }
+        },
+        "wallpaperDesktop": "themes/vedmin-chas-travnitsa-nochnoy-sbor/bg-desktop.jpg",
+        "wallpaperMobile": "themes/vedmin-chas-travnitsa-nochnoy-sbor/bg-mobile.jpg"
       },
       "sizeBytes": 351783
     },
@@ -1548,9 +1571,30 @@
             "type": "image",
             "src": "themes/vedmin-chas-travnitsa-polyn/preview-desktop.jpg",
             "label": "Превью"
+          },
+          {
+            "kind": "other",
+            "type": "image",
+            "src": "themes/vedmin-chas-travnitsa-polyn/preview-2.jpg",
+            "label": "Уведомления"
           }
         ],
-        "wallpapers": [],
+        "wallpapers": [
+          {
+            "id": "vedmin-chas-travnitsa-polyn-wp-1",
+            "label": "Полынь (ПК)",
+            "src": "themes/vedmin-chas-travnitsa-polyn/bg-desktop.jpg",
+            "device": "desktop",
+            "filename": "Ведьмин час · Травница (Полынь).jpg"
+          },
+          {
+            "id": "vedmin-chas-travnitsa-polyn-wp-2",
+            "label": "Полынь (Телефон)",
+            "src": "themes/vedmin-chas-travnitsa-polyn/bg-mobile.jpg",
+            "device": "mobile",
+            "filename": "Ведьмин час · Травница (Полынь, телефон).jpg"
+          }
+        ],
         "sizeBytes": 351759,
         "splash": {
           "kind": "splash",
@@ -1558,7 +1602,9 @@
           "src": "themes/vedmin-chas-travnitsa/splash.mp4",
           "poster": "themes/vedmin-chas-travnitsa-polyn/preview-desktop.jpg",
           "label": "Заставка"
-        }
+        },
+        "wallpaperDesktop": "themes/vedmin-chas-travnitsa-polyn/bg-desktop.jpg",
+        "wallpaperMobile": "themes/vedmin-chas-travnitsa-polyn/bg-mobile.jpg"
       },
       "sizeBytes": 351759
     },

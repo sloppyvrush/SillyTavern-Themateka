@@ -2269,8 +2269,15 @@ test('35. Тёмные перекрасы «Травницы» (Ночной с�
         for (const bad of ['#f3ead0', '#e6dbbb', '#e4d2a8', '#d6caa8', '#f6eed6', '#2e2a1e']) {
             assert.equal(css.includes(bad), false, `${slug} не должен содержать светлый токен ${bad}`);
         }
-        assert.ok(fs.existsSync(path.join(REPO_ROOT, 'site', 'themes', slug, 'preview-desktop.jpg')), `${slug} должен иметь живое превью preview-desktop.jpg`);
-        assert.equal(fs.existsSync(path.join(REPO_ROOT, 'site', 'themes', slug, 'bg-desktop.jpg')), false, `${slug} не должен содержать ИИ-обои bg-desktop.jpg`);
+        assert.ok(fs.existsSync(path.join(REPO_ROOT, 'site', 'themes', slug, 'preview-desktop.jpg')), `${slug} должен иметь превью preview-desktop.jpg`);
+        assert.ok(fs.existsSync(path.join(REPO_ROOT, 'site', 'themes', slug, 'preview-2.jpg')), `${slug} должен иметь превью уведомлений preview-2.jpg`);
+        assert.ok(fs.existsSync(path.join(REPO_ROOT, 'site', 'themes', slug, 'bg-desktop.jpg')), `${slug} должен иметь ПК-обои bg-desktop.jpg`);
+        assert.ok(fs.existsSync(path.join(REPO_ROOT, 'site', 'themes', slug, 'bg-mobile.jpg')), `${slug} должен иметь мобильные обои bg-mobile.jpg`);
+        const catEntry = rawCat.themes.find(t => t.id === slug);
+        assert.equal(catEntry.files.previews.length, 2, `${slug} должен иметь 2 превью в catalog.json`);
+        assert.equal(catEntry.files.wallpaperDesktop, `themes/${slug}/bg-desktop.jpg`);
+        assert.equal(catEntry.files.wallpaperMobile, `themes/${slug}/bg-mobile.jpg`);
+        assert.equal(catEntry.files.wallpapers.length, 2, `${slug} должен иметь 2 обоев (ПК и телефон) в catalog.json`);
         for (const fg of fgs) {
             assert.ok(ratio(fg, bg) >= 4.5, `${slug} контраст ${fg} на ${bg} должен быть >= 4.5:1`);
         }
