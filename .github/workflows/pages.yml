@@ -1,0 +1,41 @@
+name: Sync site/ to gh-pages
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'site/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: "gh-pages-sync"
+  cancel-in-progress: true
+
+jobs:
+  sync-gh-pages:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Publish ./site to root of gh-pages branch
+        run: |
+          TMP_SITE="$(mktemp -d)"
+          cp -a site/. "$TMP_SITE/"
+          touch "$TMP_SITE/.nojekyll"
+          git fetch origin gh-pages:gh-pages || git checkout --orphan gh-pages
+          git checkout gh-pages
+          git rm -rf . >/dev/null 2>&1 || true
+          cp -a "$TMP_SITE/." ./
+          git add -A
+          if ! git diff --cached --quiet; then
+            git -c user.name="sloppyvrush" -c user.email="" commit --author="sloppyvrush <>" -m "Sync site/ to gh-pages"
+            git push origin gh-pages
+          fi

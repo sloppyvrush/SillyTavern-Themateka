@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ru" class="ma-html">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Поделиться темой · Тематека</title>
+    <meta name="description" content="Отправить тему для SillyTavern в витрину Тематеки через лисичку-помощницу Слопи." />
+    <meta name="theme-color" content="#160f19" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23160f19'/%3E%3Cpath d='M38 12a20 20 0 1 0 14 34A17 17 0 1 1 38 12z' fill='%23f4ede6'/%3E%3Cpath d='M46 14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='%23f2a7bd'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="../fonts/fonts.css" />
+    <link rel="stylesheet" href="../fonts/night.css" />
+    <link rel="stylesheet" href="../styles.css" />
+    <link rel="stylesheet" href="../submit-form.css" />
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body class="ma-body">
+    <svg class="defs" width="0" height="0" aria-hidden="true" focusable="false">
+        <defs>
+            <radialGradient id="ddGlow">
+                <stop offset="0" stop-color="#e9f3ff" stop-opacity="0.95" />
+                <stop offset="0.25" stop-color="#b8d4ea" stop-opacity="0.55" />
+                <stop offset="0.6" stop-color="#f2a7bd" stop-opacity="0.16" />
+                <stop offset="1" stop-color="#f2a7bd" stop-opacity="0" />
+            </radialGradient>
+        </defs>
+    </svg>
+
+    <div class="bg" aria-hidden="true">
+        <div class="bg-paper"></div>
+        <div class="bg-moon"></div>
+    </div>
+
+    <main class="ma-wrap">
+        <header class="ma-head">
+            <div class="ma-brand">
+                <span class="ma-moon" data-doodle="moon" data-seed="miniapp"></span>
+                <div>
+                    <span class="hand ma-kicker">ночная мастерская · тематека</span>
+                    <h1 class="ma-title">Поделиться темой</h1>
+                </div>
+            </div>
+            <a class="btn btn-ghost btn-sm ma-site-link" href="../" target="_blank" rel="noopener noreferrer">Витрина ↗</a>
+        </header>
+
+        <p class="hand ma-lead">прикрепи <code>theme.json</code>, скриншоты и (если есть) перекрасы с заставкой — лисичка отнесёт всё Слопи на модерацию <span class="tiny-star" data-doodle="sparkle" data-seed="ma-sp"></span></p>
+
+        <section id="submit" data-miniapp-form></section>
+    </main>
+
+    <div class="toast" data-toast role="status" aria-live="polite"></div>
+
+    <script type="module" src="./miniapp.js"></script>
+</body>
+</html>
