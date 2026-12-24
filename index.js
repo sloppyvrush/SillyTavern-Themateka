@@ -34,6 +34,15 @@ import {
     isThemeInStDropdown,
     selectExistingStTheme,
     installAndApplyStTheme,
+    saveStThemeWithoutApplying,
+    refreshActiveThemeCssInPlace,
+    applyStThemeByNameWithCache,
+    fetchStThemeObjectByName,
+    applyChatThemeOverlay,
+    clearChatThemeOverlay,
+    getActiveChatOverlayThemeName,
+    applyChatWallpaperOverlay,
+    clearChatWallpaperOverlay,
     fetchExistingStBackgrounds,
     ensureWallpaperUploaded,
     uploadWallpaperBlobToSt,
@@ -439,6 +448,9 @@ function syncDetectedLocalStThemes() {
                 };
                 changed = true;
             }
+        } else if (localNames.length > 0 && uiState.installedMap[t.id]) {
+            delete uiState.installedMap[t.id];
+            changed = true;
         }
     }
     if (changed) {
@@ -947,15 +959,54 @@ async function downloadThemeWallpapersOnly(theme) {
     return { savedDesk: savedDesk || firstSaved, savedMob: savedMob || firstSaved, count };
 }
 
+async function fetchCatalogThemeJson(theme) {
+    if (!theme?.files?.themeJson) {
+        throw new Error('У карточки темы не указан файл theme.json.');
+    }
+    const isCrossOriginTheme =
+        /^https?:\/\//i.test(theme.files.themeJson) &&
+        (typeof location === 'undefined' || !theme.files.themeJson.startsWith(`${location.origin}/`));
+    const resp = await fetch(theme.files.themeJson, {
+        cache: 'no-cache',
+        referrerPolicy: 'no-referrer',
+        ...(isCrossOriginTheme ? { credentials: 'omit' } : {}),
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status} при скачивании JSON темы.`);
+    return await resp.json();
+}
+
+async function resolveThemeObjectForOverlay(themeName, { catalogTheme = null, localTheme = null } = {}) {
+    if (localTheme?.stThemeJson) {
+        if (!isThemeInStDropdown(themeName)) {
+            await saveStThemeWithoutApplying(localTheme.stThemeJson, { fallbackName: localTheme.title || themeName }).catch(() => '');
+        }
+        return localTheme.stThemeJson;
+    }
+    const existingObj = await fetchStThemeObjectByName(themeName);
+    if (existingObj) return existingObj;
+    if (catalogTheme?.files?.themeJson) {
+        const rawJson = await fetchCatalogThemeJson(catalogTheme);
+        await saveStThemeWithoutApplying(rawJson, { fallbackName: catalogTheme.stThemeName || catalogTheme.title });
+        uiState.installedMap[catalogTheme.id] = {
+            version: catalogTheme.version,
+            stThemeName: catalogTheme.stThemeName,
+            installedAt: new Date().toISOString(),
+        };
+        uiState.seenIds.add(catalogTheme.id);
+        updateUnreadBadges();
+        postThemeStat('download', { themeId: catalogTheme.id }).then(res => {
+            if (res && catalogTheme.stats && Number.isFinite(res.downloads)) {
+                catalogTheme.stats.downloads = res.downloads;
+            }
+        });
+        return rawJson;
+    }
+    return null;
+}
+
 async function applyBoundThemeImmediately(themeName, { catalogTheme = null, localTheme = null, withWallpapers = true } = {}) {
     if (!themeName) return { appliedWallpapers: false, savedDesk: '', savedMob: '' };
     const s = ensureSettingsObject();
-    if (!lastBoundChatActive) {
-        s.defaultThemeBeforeChatBind = {
-            stThemeName: getActiveStThemeName(),
-            backgroundName: await getCurrentStBackgroundName(),
-        };
-    }
     lastBoundChatActive = true;
 
     const prevBusy = busyInstalling;
@@ -964,51 +1015,11 @@ async function applyBoundThemeImmediately(themeName, { catalogTheme = null, loca
     let savedDesk = '';
     let savedMob = '';
     try {
-        if (catalogTheme) {
-            if (isThemeInStDropdown(themeName)) {
-                selectExistingStTheme(themeName);
-            } else if (catalogTheme.files?.themeJson) {
-                const isCrossOriginTheme =
-                    /^https?:\/\//i.test(catalogTheme.files.themeJson) &&
-                    (typeof location === 'undefined' || !catalogTheme.files.themeJson.startsWith(`${location.origin}/`));
-                const resp = await fetch(catalogTheme.files.themeJson, {
-                    cache: 'no-cache',
-                    referrerPolicy: 'no-referrer',
-                    ...(isCrossOriginTheme ? { credentials: 'omit' } : {}),
-                });
-                if (!resp.ok) throw new Error(`HTTP ${resp.status} при скачивании JSON темы.`);
-                const rawJson = await resp.json();
-                await installAndApplyStTheme(rawJson, {
-                    fallbackName: catalogTheme.stThemeName || catalogTheme.title,
-                    forceUpdate: false,
-                });
-                postThemeStat('download', { themeId: catalogTheme.id }).then(res => {
-                    if (res && catalogTheme.stats && Number.isFinite(res.downloads)) {
-                        catalogTheme.stats.downloads = res.downloads;
-                    }
-                });
-            }
-            uiState.installedMap[catalogTheme.id] = {
-                version: catalogTheme.version,
-                stThemeName: catalogTheme.stThemeName,
-                installedAt: new Date().toISOString(),
-            };
-            uiState.seenIds.add(catalogTheme.id);
-            updateUnreadBadges();
-        } else if (localTheme) {
-            if (localTheme.stThemeJson && !isThemeInStDropdown(themeName)) {
-                await installAndApplyStTheme(localTheme.stThemeJson, {
-                    fallbackName: localTheme.title,
-                    forceUpdate: true,
-                });
-            } else {
-                selectExistingStTheme(themeName);
-            }
-        } else {
-            selectExistingStTheme(themeName);
+        const themeObj = await resolveThemeObjectForOverlay(themeName, { catalogTheme, localTheme });
+        if (!themeObj) {
+            throw new Error(`Не удалось загрузить тему «${themeName}» для этого чата.`);
         }
-
-        uiState.activeStThemeName = themeName;
+        applyChatThemeOverlay(themeObj, themeName);
         syncSlopiThemeFeatures(themeName);
 
         if (withWallpapers !== false) {
@@ -1018,8 +1029,7 @@ async function applyBoundThemeImmediately(themeName, { catalogTheme = null, loca
                 ? (pair?.mobileName || pair?.desktopName)
                 : (pair?.desktopName || pair?.mobileName);
             if (pairBgName) {
-                await applyStBackgroundByName(pairBgName);
-                uiState.activeStBackgroundName = pairBgName;
+                applyChatWallpaperOverlay(pairBgName);
                 savedDesk = pair?.desktopName || '';
                 savedMob = pair?.mobileName || '';
                 appliedWallpapers = true;
@@ -1031,8 +1041,7 @@ async function applyBoundThemeImmediately(themeName, { catalogTheme = null, loca
                     savedMob = dl.savedMob || '';
                     const bgToApply = isMob ? (savedMob || savedDesk) : (savedDesk || savedMob);
                     if (bgToApply) {
-                        await applyStBackgroundByName(bgToApply);
-                        uiState.activeStBackgroundName = bgToApply;
+                        applyChatWallpaperOverlay(bgToApply);
                         appliedWallpapers = true;
                     }
                 }
@@ -1049,17 +1058,65 @@ async function applyBoundThemeImmediately(themeName, { catalogTheme = null, loca
                     if (!s.pairedWallpapersMap || typeof s.pairedWallpapersMap !== 'object') s.pairedWallpapersMap = {};
                     s.pairedWallpapersMap[localTheme.stThemeName] = { desktopName: savedDesk || savedMob, mobileName: savedMob || savedDesk };
                     uiState.pairedWallpapersMap = s.pairedWallpapersMap;
-                    await applyStBackgroundByName(bgToApply);
-                    uiState.activeStBackgroundName = bgToApply;
+                    applyChatWallpaperOverlay(bgToApply);
                     appliedWallpapers = true;
                 }
             }
+        } else {
+            clearChatWallpaperOverlay();
         }
         saveSettings();
     } finally {
         busyInstalling = prevBusy;
     }
     return { appliedWallpapers, savedDesk, savedMob };
+}
+
+async function handleUpdateThemeOnly(themeId) {
+    if (busyInstalling || !catalogData) return;
+    const theme = catalogData.themes.find(t => t.id === themeId);
+    if (!theme) return;
+
+    busyInstalling = true;
+    try {
+        setStatus(`Обновляю файлы темы «${theme.title}» до v${theme.version}...`, 'info', 0);
+        await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+        const rawJson = await fetchCatalogThemeJson(theme);
+        const savedName = await saveStThemeWithoutApplying(rawJson, {
+            fallbackName: theme.stThemeName || theme.title,
+        });
+
+        uiState.installedMap[theme.id] = {
+            version: theme.version,
+            stThemeName: savedName || theme.stThemeName,
+            installedAt: new Date().toISOString(),
+        };
+        uiState.seenIds.add(theme.id);
+        updateUnreadBadges();
+
+        let refreshedLive = false;
+        if (getActiveChatOverlayThemeName() === theme.stThemeName) {
+            applyChatThemeOverlay(rawJson, theme.stThemeName);
+            refreshedLive = true;
+        } else if (getActiveStThemeName() === theme.stThemeName) {
+            refreshActiveThemeCssInPlace(rawJson);
+            refreshedLive = true;
+        }
+
+        saveSettings();
+        setStatus(
+            refreshedLive
+                ? `Тема «${theme.title}» обновлена до v${theme.version} (обновлена на лету).`
+                : `Тема «${theme.title}» обновлена до v${theme.version} (текущая тема не менялась).`,
+            'success'
+        );
+    } catch (err) {
+        console.error('[Тематека] Ошибка обновления темы:', err);
+        setStatus(`Ошибка обновления: ${err?.message || String(err)}`, 'error', 7000);
+    } finally {
+        busyInstalling = false;
+        renderModal();
+    }
 }
 
 async function handleInstallOrApplyTheme(themeId, forceInstall = false, explicitWithWallpapers = undefined) {
@@ -1069,6 +1126,8 @@ async function handleInstallOrApplyTheme(themeId, forceInstall = false, explicit
 
     busyInstalling = true;
     try {
+        clearChatThemeOverlay();
+        clearChatWallpaperOverlay();
         const alreadyInSt = isThemeInStDropdown(theme.stThemeName);
         const s = ensureSettingsObject();
         const existingPair = s.pairedWallpapersMap?.[theme.stThemeName];
@@ -1079,23 +1138,11 @@ async function handleInstallOrApplyTheme(themeId, forceInstall = false, explicit
         if (alreadyInSt && !forceInstall) {
             setStatus(`Переключаю на «${theme.title}»...`, 'info', 0);
             await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-            selectExistingStTheme(theme.stThemeName);
+            await applyStThemeByNameWithCache(theme.stThemeName);
         } else {
-            if (!theme.files?.themeJson) {
-                throw new Error('У карточки темы не указан файл theme.json.');
-            }
             setStatus(`Загружаю тему «${theme.title}»...`, 'info', 0);
             await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
-            const isCrossOriginTheme =
-                /^https?:\/\//i.test(theme.files.themeJson) &&
-                (typeof location === 'undefined' || !theme.files.themeJson.startsWith(`${location.origin}/`));
-            const resp = await fetch(theme.files.themeJson, {
-                cache: 'no-cache',
-                referrerPolicy: 'no-referrer',
-                ...(isCrossOriginTheme ? { credentials: 'omit' } : {}),
-            });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status} при скачивании JSON темы.`);
-            const rawJson = await resp.json();
+            const rawJson = await fetchCatalogThemeJson(theme);
             await installAndApplyStTheme(rawJson, {
                 fallbackName: theme.stThemeName || theme.title,
                 forceUpdate: forceInstall,
@@ -1377,7 +1424,7 @@ async function onModalClick(e) {
         act === 'open-detail' &&
         !actEl.hasAttribute('data-detail-focus') &&
         !actEl.hasAttribute('data-detail-tab') &&
-        target.closest('.sttg-series-bar, .sttg-series-dots, .sttg-card-actions, .sttg-stats-group, .sttg-stats-inline, .sttg-card-footer')
+        target.closest('.sttg-series-bar, .sttg-series-dots, .sttg-variants-bar, .sttg-card-actions, .sttg-stats-group, .sttg-stats-inline, .sttg-card-footer')
     ) {
         return;
     }
@@ -1631,6 +1678,7 @@ async function onModalClick(e) {
                 const name = uiState.chatBindings[key].stThemeName;
                 delete uiState.chatBindings[key];
                 saveSettings();
+                await onStChatChanged();
                 setStatus(`Привязка темы «${name}» снята.`, 'info');
                 renderModal();
             }
@@ -1842,6 +1890,7 @@ async function onModalClick(e) {
             if (cur && cur.stThemeName === theme.stThemeName) {
                 delete uiState.chatBindings[chatInfo.chatKey];
                 saveSettings();
+                await onStChatChanged();
                 setStatus(`Тема «${theme.title}» отвязана от чата «${chatInfo.characterName}».`, 'info');
             } else {
                 const pair = uiState.pairedWallpapersMap?.[theme.stThemeName] || {};
@@ -1898,6 +1947,7 @@ async function onModalClick(e) {
             if (cur && cur.stThemeName === lt.stThemeName) {
                 delete uiState.chatBindings[chatInfo.chatKey];
                 saveSettings();
+                await onStChatChanged();
                 setStatus(`Тема «${lt.title}» отвязана от чата «${chatInfo.characterName}».`, 'info');
             } else {
                 const pair = uiState.pairedWallpapersMap?.[lt.stThemeName] || {};
@@ -2052,6 +2102,8 @@ async function onModalClick(e) {
             const lt = uiState.localThemes.find(x => x.id === localId);
             if (!lt) break;
             try {
+                clearChatThemeOverlay();
+                clearChatWallpaperOverlay();
                 setStatus(`Применяю «${lt.title}»...`, 'info', 0);
                 if (lt.stThemeJson) {
                     await installAndApplyStTheme(lt.stThemeJson, { fallbackName: lt.title, forceUpdate: true });
@@ -2225,6 +2277,12 @@ async function onModalClick(e) {
 
         case 'like': {
             await toggleThemeLike(actEl.getAttribute('data-theme-id') || '');
+            break;
+        }
+
+        case 'update-theme': {
+            const themeId = actEl.getAttribute('data-theme-id') || '';
+            await handleUpdateThemeOnly(themeId);
             break;
         }
 
@@ -2831,7 +2889,10 @@ async function initExtension() {
     setTimeout(mountNativeEntryPoints, 800);
     const ctx = getStContext();
     if (ctx?.eventSource && ctx?.event_types?.APP_READY) {
-        ctx.eventSource.on(ctx.event_types.APP_READY, mountNativeEntryPoints);
+        ctx.eventSource.on(ctx.event_types.APP_READY, () => {
+            mountNativeEntryPoints();
+            void onStChatChanged();
+        });
     }
     if (ctx?.eventSource && ctx?.event_types?.CHAT_CHANGED) {
         ctx.eventSource.on(ctx.event_types.CHAT_CHANGED, () => {
@@ -2881,6 +2942,7 @@ async function initExtension() {
     });
 
     await loadCatalog(false);
+    void onStChatChanged();
     maybeNotifyStartupNewThemes();
 }
 
@@ -2897,16 +2959,15 @@ async function onStChatChanged() {
             (chatInfo.characterKey && uiState.chatBindings?.[chatInfo.characterKey]) ||
             null;
         if (binding && binding.stThemeName) {
-            if (!lastBoundChatActive) {
-                s.defaultThemeBeforeChatBind = {
-                    stThemeName: getActiveStThemeName(),
-                    backgroundName: await getCurrentStBackgroundName(),
-                };
-            }
             lastBoundChatActive = true;
-            if (isThemeInStDropdown(binding.stThemeName) && getActiveStThemeName() !== binding.stThemeName) {
-                selectExistingStTheme(binding.stThemeName);
-                uiState.activeStThemeName = binding.stThemeName;
+            const matchedCatalog = catalogData?.themes?.find(t => t.stThemeName === binding.stThemeName || (binding.themeId && t.id === binding.themeId)) || null;
+            const matchedLocal = uiState.localThemes?.find(x => (x.stThemeName || x.title) === binding.stThemeName || (binding.themeId && x.id === binding.themeId)) || null;
+            const themeObj = await resolveThemeObjectForOverlay(binding.stThemeName, {
+                catalogTheme: matchedCatalog,
+                localTheme: matchedLocal,
+            });
+            if (themeObj) {
+                applyChatThemeOverlay(themeObj, binding.stThemeName);
                 syncSlopiThemeFeatures(binding.stThemeName);
             }
             const pair = uiState.pairedWallpapersMap?.[binding.stThemeName];
@@ -2917,22 +2978,24 @@ async function onStChatChanged() {
                     ? (pair?.mobileName || binding.wallpaperMobile || pair?.desktopName || binding.wallpaperDesktop)
                     : (pair?.desktopName || binding.wallpaperDesktop || pair?.mobileName || binding.wallpaperMobile);
                 if (bgName) {
-                    await applyStBackgroundByName(bgName);
-                    uiState.activeStBackgroundName = bgName;
+                    applyChatWallpaperOverlay(bgName);
+                    const expectedChatKey = chatInfo.chatKey;
+                    const expectedCharKey = chatInfo.characterKey;
+                    setTimeout(() => {
+                        const nowInfo = getCurrentChatInfo();
+                        if (nowInfo.chatKey === expectedChatKey && nowInfo.characterKey === expectedCharKey) {
+                            applyChatWallpaperOverlay(bgName);
+                        }
+                    }, 90);
                 }
+            } else {
+                clearChatWallpaperOverlay();
             }
-        } else if (lastBoundChatActive && s.defaultThemeBeforeChatBind?.stThemeName) {
+        } else {
             lastBoundChatActive = false;
-            const def = s.defaultThemeBeforeChatBind;
-            if (isThemeInStDropdown(def.stThemeName) && getActiveStThemeName() !== def.stThemeName) {
-                selectExistingStTheme(def.stThemeName);
-                uiState.activeStThemeName = def.stThemeName;
-                syncSlopiThemeFeatures(def.stThemeName);
-            }
-            if (def.backgroundName) {
-                await applyStBackgroundByName(def.backgroundName);
-                uiState.activeStBackgroundName = def.backgroundName;
-            }
+            clearChatThemeOverlay();
+            clearChatWallpaperOverlay();
+            syncSlopiThemeFeatures(getActiveStThemeName());
         }
         if (isOpen) renderModal();
     } catch {

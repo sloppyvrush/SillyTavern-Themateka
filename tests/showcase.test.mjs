@@ -496,7 +496,7 @@ test('10. Брендинг «Тематека · Themateka», 0 иконок в 
     assert.ok(!darkHtml.includes('data-tab="submit"'), 'Вкладки отправки темы в расширении больше нет');
     assert.ok(!darkHtml.includes('Предпросмотр'), 'Кнопки «Предпросмотр» больше нет: клик по карточке открывает подробности');
     assert.ok(darkHtml.includes('data-sttg-act="zoom-image"'), 'Клик по превью открывает его на весь экран');
-    assert.ok(bloomHtml.includes('<span class="sttg-logo-word">Themateka</span>'));
+    assert.ok(bloomHtml.includes('<span class="sttg-logo-word">Тематека</span>'));
     assert.ok(bloomHtml.includes('THEMATEKA • ТЕМАТЕКА • SILLYTAVERN •'));
     assert.ok(bloomHtml.includes('https://t.me/SloppyHelper_bot'));
     assert.ok(indexJs.includes('primaryCatalogUrl: CATALOG_PRESET_URLS.githubRaw'));
@@ -529,8 +529,8 @@ test('11. Полное отсутствие упоминаний FPS / fpsRating
 
     assert.deepEqual(
         SORT_OPTIONS.map(o => o.id),
-        ['newest', 'popular', 'title', 'oldest'],
-        'Сортировки должны быть: newest, popular, title, oldest (без fps, loved, series, author)'
+        ['newest', 'popular', 'title'],
+        'Сортировки должны быть: newest, popular, title (без fps, loved, series, author, oldest)'
     );
     assert.equal(SORT_OPTIONS.some(o => /fps/i.test(o.id) || /fps/i.test(o.label)), false);
 
@@ -1698,7 +1698,9 @@ test('27. Классы Shadow DOM / футера / статистики / кол
     assert.ok(indexJs.includes('sttg-card-footer') && styleCss.includes('.sttg-card-footer') && catalogCoreJs.includes('sttg-card-footer'), 'Класс .sttg-card-footer должен быть в index.js, style.css и src/catalog-core.js');
     assert.ok(indexJs.includes('sttg-stats-inline') && styleCss.includes('.sttg-stats-inline') && catalogCoreJs.includes('sttg-stats-inline'), 'Класс .sttg-stats-inline должен быть в index.js, style.css и src/catalog-core.js');
     assert.ok(styleCss.includes('.sttg-detail-left-col') && catalogCoreJs.includes('sttg-detail-left-col'), 'Класс .sttg-detail-left-col должен быть в style.css и src/catalog-core.js');
-    assert.ok(catalogCoreJs.includes('sttg-card-eyebrow-row'), 'Класс .sttg-card-eyebrow-row должен быть в src/catalog-core.js');
+    assert.ok(catalogCoreJs.includes('sttg-card-meta-row'), 'Класс .sttg-card-meta-row должен быть в src/catalog-core.js');
+    assert.ok(catalogCoreJs.includes('sttg-variants-bar'), 'Класс .sttg-variants-bar должен быть в src/catalog-core.js');
+    assert.equal(catalogCoreJs.includes('sttg-card-folder-ear'), false, 'Ушка папки .sttg-card-folder-ear больше не должно быть');
 
     // Байт-в-байт совпадение src/ и site/lib/
     for (const mod of ['security.js', 'catalog-core.js']) {
@@ -1784,24 +1786,24 @@ test('29. Дизайн-полировка (craft-floor): 0 rotate(90deg), is-sin
     assert.ok(/\.sttg-detail-install-box[\s\S]*?background:\s*transparent\s*!important/.test(styleCss), '.sttg-detail-install-box должен быть без вложенной рамки и фона');
 });
 
-test('30. Новые контракты: 4 сортировки, без дубля «Аркан», stats fallback 0, палитра без #hex, превью авторов, одиночные скетч-кнопки и паритет', () => {
-    // 1. SORT_OPTIONS: ровно newest, popular, title, oldest (без loved, series, author)
+test('30. Новые контракты: 3 сортировки, без дубля «Аркан», stats fallback 0, палитра без #hex, превью авторов, одиночные скетч-кнопки и паритет', () => {
+    // 1. SORT_OPTIONS: ровно newest, popular, title (сначала новые, популярные, от А до Я)
     const ids = SORT_OPTIONS.map(o => o.id);
-    assert.deepEqual(ids, ['newest', 'popular', 'title', 'oldest']);
-    for (const removed of ['loved', 'series', 'author']) {
+    assert.deepEqual(ids, ['newest', 'popular', 'title']);
+    assert.deepEqual(SORT_OPTIONS.map(o => o.label), ['сначала новые', 'популярные', 'от А до Я']);
+    for (const removed of ['loved', 'series', 'author', 'oldest']) {
         assert.equal(ids.includes(removed), false, `Сортировка ${removed} должна быть удалена`);
     }
 
-    // Формула popular = downloads * 2 + likes и oldest по publishedAt возр.
+    // Формула popular = downloads * 2 + likes и title по алфавиту
     const sample = [
         { id: 'a', title: 'Б', publishedAt: '2026-01-01T00:00:00Z', stats: { downloads: 10, likes: 1 } }, // 21
         { id: 'b', title: 'А', publishedAt: '2026-03-01T00:00:00Z', stats: { downloads: 5, likes: 20 } }, // 30
         { id: 'c', title: 'В', publishedAt: '2026-02-01T00:00:00Z', stats: { downloads: 2, likes: 2 } },  // 6
     ];
     assert.deepEqual(filterAndSortThemes([...sample], { ...createDefaultFilters(), sortBy: 'popular' }).map(t => t.id), ['b', 'a', 'c']);
-    assert.deepEqual(filterAndSortThemes([...sample], { ...createDefaultFilters(), sortBy: 'oldest' }).map(t => t.id), ['a', 'c', 'b']);
     assert.deepEqual(filterAndSortThemes([...sample], { ...createDefaultFilters(), sortBy: 'title' }).map(t => t.id), ['b', 'a', 'c']);
-    for (const legacy of ['loved', 'series', 'author']) {
+    for (const legacy of ['loved', 'series', 'author', 'oldest']) {
         assert.deepEqual(
             filterAndSortThemes([...sample], { ...createDefaultFilters(), sortBy: legacy }).map(t => t.id),
             ['b', 'c', 'a'],
@@ -1809,7 +1811,7 @@ test('30. Новые контракты: 4 сортировки, без дубл
         );
     }
 
-    // 2. Для «Аркан» (коллекция «Ведьмин час») .sttg-card-eyebrow-row не дублирует слово «Аркан»
+    // 2. Для «Аркан» (коллекция «Ведьмин час») .sttg-card-collection показывает коллекцию без дубля «Аркан»
     const rawCat = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8'));
     const cat = normalizeCatalog(rawCat, './');
     const arkanCard = groupThemesIntoCards(cat.themes, { allCatalogThemes: cat.themes, expandSeries: false })
@@ -1823,12 +1825,13 @@ test('30. Новые контракты: 4 сортировки, без дубл
         seenIds: new Set(),
         settings: { statsEnabled: true },
     });
-    const arkanEyebrow = arkanHtml.match(/<div class="sttg-card-eyebrow-row">([\s\S]*?)<\/div>/)?.[1] || '';
-    assert.ok(arkanEyebrow.includes('Ведьмин час'), 'В eyebrow должно быть название коллекции Ведьмин час');
-    assert.equal(/<span class="sttg-card-eyebrow-text">[^<]*аркан/i.test(arkanEyebrow), false, 'В .sttg-card-eyebrow-text не должно дублироваться слово «Аркан»');
+    const arkanCol = arkanHtml.match(/<div class="sttg-card-collection">([\s\S]*?)<\/div>/)?.[1] || '';
+    assert.ok(arkanCol.includes('Ведьмин час'), 'В .sttg-card-collection должно быть название коллекции Ведьмин час');
+    assert.equal(/аркан/i.test(arkanCol), false, 'В .sttg-card-collection не должно дублироваться слово «Аркан»');
+    assert.ok(arkanHtml.includes('sttg-variants-bar'), 'У серии должна быть полоска .sttg-variants-bar');
     assert.equal(arkanHtml.includes('sttg-series-bar'), false, 'Старая строка .sttg-series-bar должна быть удалена');
 
-    // Для перекраса «Ежевика» должно быть «Ведьмин час · Ежевика»
+    // Для перекраса «Ежевика» должно быть «Ежевика» в .sttg-variants-active
     const ezhevikaCard = groupThemesIntoCards(cat.themes, {
         allCatalogThemes: cat.themes,
         expandSeries: false,
@@ -1842,7 +1845,9 @@ test('30. Новые контракты: 4 сортировки, без дубл
         seenIds: new Set(),
         settings: { statsEnabled: true },
     });
-    assert.ok(ezhevikaHtml.includes('<span class="sttg-card-eyebrow-text">Ведьмин час · Ежевика</span>'));
+    assert.ok(ezhevikaHtml.includes('<span class="sttg-variants-active">Ежевика</span>'));
+    assert.ok(ezhevikaHtml.includes('sttg-card-meta-row'));
+    assert.equal(ezhevikaHtml.includes('ПАКЕТ'), false, 'На карточке не должно быть шумного ярлыка ПАКЕТ');
 
     // 3. При theme.stats === undefined и statsEnabled !== false карточка и окно деталей рендерят .sttg-stats-inline с 0
     const noStatsTheme = { ...cat.themes[0] };
@@ -1948,7 +1953,7 @@ test('30. Новые контракты: 4 сортировки, без дубл
     }
 });
 
-test('31. Навигация «Мои темы» / «+ Своя тема» / «Тема для чата»: одна подчёркивалка и синяя рамка', () => {
+test('31. Шапка и навигация: без THEMATЕKA, без «+ Своя тема», новый подзаголовок, одна подчёркивалка и синяя рамка', () => {
     const rawCat = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8'));
     const cat = normalizeCatalog(rawCat, './');
     const baseState = {
@@ -1975,38 +1980,21 @@ test('31. Навигация «Мои темы» / «+ Своя тема» / «�
         localDraft: {},
     };
 
-    // Форма «Своя тема» открыта: is-active ТОЛЬКО на .sttg-quick-add, НЕ на data-tab="installed"
-    const htmlOpen = renderFullShowcaseHtml(cat, { ...baseState, localFormOpen: true });
-    const navOpen = htmlOpen.match(/<nav class="sttg-tabs-nav"[\s\S]*?<\/nav>/)?.[0] || '';
-    const installedBtnOpen = navOpen.match(/<button[^>]*data-tab="installed"[^>]*>/)?.[0] || '';
-    const quickAddBtnOpen = navOpen.match(/<button[^>]*sttg-quick-add[^>]*>/)?.[0] || '';
-    assert.ok(installedBtnOpen && quickAddBtnOpen, 'Кнопки «Мои темы» и «Своя тема» должны присутствовать в nav');
-    assert.equal(installedBtnOpen.includes('is-active'), false, 'При открытой форме «Мои темы» не должна быть is-active');
-    assert.ok(installedBtnOpen.includes('aria-selected="false"'), 'При открытой форме «Мои темы» должна иметь aria-selected="false"');
-    assert.ok(quickAddBtnOpen.includes('is-active'), 'При открытой форме .sttg-quick-add должна быть is-active');
-    assert.ok(quickAddBtnOpen.includes('aria-pressed="true"'), 'При открытой форме .sttg-quick-add должна иметь aria-pressed="true"');
-    assert.equal((navOpen.match(/\bis-active\b/g) || []).length, 1, 'В nav должна быть ровно 1 активная подчёркивалка (is-active)');
-
-    // Форма закрыта: is-active на data-tab="installed", НЕ на .sttg-quick-add
     const htmlClosed = renderFullShowcaseHtml(cat, { ...baseState, localFormOpen: false });
+    assert.equal(htmlClosed.includes('sttg-brand-pill'), false, 'Английская надпись .sttg-brand-pill (THEMATEKA) должна быть удалена');
+    assert.ok(htmlClosed.includes('витрина авторских тем для таверны'), 'В шапке должен быть новый подзаголовок');
+    assert.equal(htmlClosed.includes('sttg-quick-add'), false, 'Кнопка «+ Своя тема» должна быть убрана из верхней панели');
+
     const navClosed = htmlClosed.match(/<nav class="sttg-tabs-nav"[\s\S]*?<\/nav>/)?.[0] || '';
     const installedBtnClosed = navClosed.match(/<button[^>]*data-tab="installed"[^>]*>/)?.[0] || '';
-    const quickAddBtnClosed = navClosed.match(/<button[^>]*sttg-quick-add[^>]*>/)?.[0] || '';
-    assert.ok(installedBtnClosed.includes('is-active'), 'При закрытой форме «Мои темы» должна быть is-active');
-    assert.ok(installedBtnClosed.includes('aria-selected="true"'), 'При закрытой форме «Мои темы» должна иметь aria-selected="true"');
-    assert.equal(quickAddBtnClosed.includes('is-active'), false, 'При закрытой форме .sttg-quick-add не должна быть is-active');
-    assert.ok(quickAddBtnClosed.includes('aria-pressed="false"'), 'При закрытой форме .sttg-quick-add должна иметь aria-pressed="false"');
+    assert.ok(installedBtnClosed.includes('is-active'), '«Мои темы» должна быть is-active');
+    assert.ok(installedBtnClosed.includes('aria-selected="true"'), '«Мои темы» должна иметь aria-selected="true"');
     assert.equal((navClosed.match(/\bis-active\b/g) || []).length, 1, 'В nav должна быть ровно 1 активная подчёркивалка (is-active)');
-
-    // Подписи с заглавной буквы
-    assert.ok(htmlClosed.includes('<span>Своя тема</span>'), 'В разметке должно быть <span>Своя тема</span>');
     assert.ok(htmlClosed.includes('<span>Тема для чата</span>'), 'При отсутствии открытого чата должно быть «Тема для чата»');
 
     // Таргеты скетч-слоя в src/sketch-ui.js
     const sketchUiSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'sketch-ui.js'), 'utf8');
     assert.ok(sketchUiSrc.includes("['.sttg-quick-chat', 'box-light']"), "src/sketch-ui.js должен содержать ['.sttg-quick-chat', 'box-light']");
-    assert.ok(sketchUiSrc.includes("['.sttg-quick-add.is-active', 'underline']"), "src/sketch-ui.js должен содержать ['.sttg-quick-add.is-active', 'underline']");
-    assert.equal(sketchUiSrc.includes("['.sttg-quick-btn.is-on', 'underline']"), false, "src/sketch-ui.js НЕ должен содержать ['.sttg-quick-btn.is-on', 'underline']");
 
     // Тоггл формы и сброс localFormOpen при switch-tab в index.js
     const indexSrc = fs.readFileSync(path.join(REPO_ROOT, 'index.js'), 'utf8');
@@ -2118,7 +2106,7 @@ test('32. Панель «Тема для чата»: 2 колонки, без ti
     assert.ok(panelHtml.includes('is-bound'), 'При наличии привязки должна быть плашка .is-bound');
     const visiblePanelText = panelHtml.replace(/<[^>]+>/g, ' ');
     assert.equal(visiblePanelText.includes(timestamp), false, 'Панель НЕ должна показывать технический timestamp пользователю');
-    assert.ok(panelHtml.includes('<span class="sttg-chat-bind-item-name">Алексей Тихонов</span>'), 'В списке закреплённых чатов должно выводиться чистое имя персонажа без timestamp');
+    assert.ok(panelHtml.includes('class="sttg-chat-bind-item-name" title="Алексей Тихонов">Алексей Тихонов</span>'), 'В списке закреплённых чатов должно выводиться чистое имя персонажа без timestamp');
     assert.ok(panelHtml.includes('data-sttg-chat-bind-theme'), 'Должен сохраняться атрибут data-sttg-chat-bind-theme');
     assert.ok(panelHtml.includes('data-sttg-chat-bind-wp'), 'Должен сохраняться атрибут data-sttg-chat-bind-wp');
     assert.ok(panelHtml.includes('data-sttg-act="chat-bind-scope"'), 'Должен сохраняться data-sttg-act="chat-bind-scope"');
@@ -2165,6 +2153,12 @@ test('33. Все 23 авторские темы содержат блок [thema
         assert.ok(css.includes('\\f0c5'), `Тема ${dirName} должна содержать литеральное \\f0c5 в custom_css`);
         assert.equal(css.includes('[themateka-fix-b5-b6]'), false, `Тема ${dirName} НЕ должна содержать устаревший [themateka-fix-b5-b6]`);
 
+        const fixIdx = css.indexOf('[themateka-fix-v2]');
+        const fixSlice = fixIdx >= 0 ? css.slice(fixIdx) : '';
+        const flexIdx = fixSlice.indexOf('display: inline-flex !important');
+        const hideIdx = fixSlice.indexOf('display: none !important');
+        assert.ok(flexIdx >= 0 && hideIdx >= 0 && flexIdx < hideIdx, `В теме ${dirName} правило display: inline-flex !important для .mes_button должно идти ДО display: none !important`);
+
         const balance = checkCssBracesBalance(css);
         assert.equal(
             balance.balanced,
@@ -2172,6 +2166,68 @@ test('33. Все 23 авторские темы содержат блок [thema
             `Несбалансированы скобки {} в custom_css темы ${dirName}: ${balance.openCount} vs ${balance.closeCount}`
         );
     }
+});
+
+test('34. Тихое «Обновить», неразрушающий оверлей чата, фиксы «Темы для чата» и мобильного превью', () => {
+    const rawCat = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8'));
+    const cat = normalizeCatalog(rawCat, './');
+    const t = cat.themes[0];
+    const card = groupThemesIntoCards([t], { allCatalogThemes: [t], expandSeries: true })[0];
+
+    // 1. Нескачанная тема НИКОГДА не показывает «Обновить» (даже при устаревшей записи в installedMap)
+    const ghostHtml = renderThemeCardHtml(card, {
+        mode: 'st',
+        stThemeNamesList: ['Some Other Main Theme'],
+        activeStThemeName: 'Some Other Main Theme',
+        installedMap: { [t.id]: { version: '0.0.1', stThemeName: t.stThemeName } },
+        cardFrameMap: {},
+        seenIds: new Set(),
+        settings: {},
+    });
+    assert.equal(ghostHtml.includes('update-theme'), false, 'Нескачанная тема не должна показывать update-theme');
+    assert.equal(ghostHtml.includes('Обновить v'), false, 'Нескачанная тема не должна показывать кнопку Обновить');
+
+    // 2. Реально скачанная старая версия показывает тихое data-sttg-act="update-theme" (без install-theme)
+    const updHtml = renderThemeCardHtml(card, {
+        mode: 'st',
+        stThemeNamesList: [t.stThemeName],
+        activeStThemeName: 'Some Other Main Theme',
+        installedMap: { [t.id]: { version: '0.0.1', stThemeName: t.stThemeName } },
+        cardFrameMap: {},
+        seenIds: new Set(),
+        settings: {},
+    });
+    assert.ok(updHtml.includes('data-sttg-act="update-theme"'), 'Скачанная старая тема должна показывать data-sttg-act="update-theme"');
+    assert.equal(updHtml.includes('data-sttg-act="install-theme"'), false, 'Кнопка Обновить не должна вызывать install-theme');
+
+    // 3. Экспорты тихого обновления и неразрушающего оверлея в src/st-bridge.js
+    const bridgeSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'st-bridge.js'), 'utf8');
+    for (const fn of [
+        'saveStThemeWithoutApplying',
+        'refreshActiveThemeCssInPlace',
+        'applyStThemeByNameWithCache',
+        'fetchStThemeObjectByName',
+        'applyChatThemeOverlay',
+        'clearChatThemeOverlay',
+        'applyChatWallpaperOverlay',
+        'clearChatWallpaperOverlay',
+    ]) {
+        assert.ok(bridgeSrc.includes(`export function ${fn}`) || bridgeSrc.includes(`export async function ${fn}`), `src/st-bridge.js должен экспортировать ${fn}`);
+    }
+
+    // 4. CSS-фиксы селекта, непереносимых строк, .sttg-zoom-hint и ровного мобильного превью
+    const styleCss = fs.readFileSync(path.join(REPO_ROOT, 'style.css'), 'utf8');
+    assert.ok(styleCss.includes('.sttg-chat-bind-select') && styleCss.includes('flex: 0 0 auto !important;'), 'select в Теме для чата должен иметь flex: 0 0 auto !important');
+    assert.ok(styleCss.includes('flex-wrap: nowrap !important;'), 'Строки закреплённых чатов не должны переноситься криво');
+    assert.ok(styleCss.includes('.sttg-card-media:has(.sttg-frame-toggle:hover) > .sttg-zoom-hint'), '.sttg-zoom-hint не должен проглядывать за кнопкой Моб при наведении');
+    assert.ok(styleCss.includes('height: 204px !important;') && styleCss.includes('max-width: 100% !important;'), 'Мобильное превью должно сохранять высоту 204px и max-width: 100%');
+    assert.equal(styleCss.includes('max-width: 52%;'), false, 'Устаревшее max-width: 52% должно быть убрано');
+    assert.equal(styleCss.includes('min-height: 290px !important;'), false, 'Устаревшее min-height: 290px должно быть убрано');
+
+    // 5. Паритет src/catalog-core.js === site/lib/catalog-core.js
+    const a = fs.readFileSync(path.join(REPO_ROOT, 'src', 'catalog-core.js'));
+    const b = fs.readFileSync(path.join(REPO_ROOT, 'site', 'lib', 'catalog-core.js'));
+    assert.equal(Buffer.compare(a, b), 0, 'src/catalog-core.js и site/lib/catalog-core.js должны совпадать байт-в-байт');
 });
 
 console.log(`\nВСЕ ТЕСТЫ ПРОЙДЕНЫ УСПЕШНО: ${passed}/${passed}!`);
