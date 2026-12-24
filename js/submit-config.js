@@ -6,8 +6,8 @@ export const SUBMIT_API_BASE = 'https://thematekasloppy.duckdns.org';
 export const SUBMIT_CONFIG = Object.freeze({
     configUrl: `${SUBMIT_API_BASE}/api/config`,
     submitUrl: `${SUBMIT_API_BASE}/api/submit`,
-    miniAppUrl: 'https://thematekasloppy.duckdns.org/miniapp/',
-    siteSubmitUrl: 'https://thematekasloppy.duckdns.org/#submit',
+    miniAppUrl: 'https://sloppyvrush.github.io/SillyTavern-Themateka/miniapp/',
+    siteSubmitUrl: 'https://sloppyvrush.github.io/SillyTavern-Themateka/#submit',
     botUrl: 'https://t.me/SloppyHelper_bot',
     channelUrl: 'https://t.me/sillysloppy',
     limits: Object.freeze({
