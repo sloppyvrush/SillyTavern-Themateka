@@ -593,8 +593,14 @@ function scrubDangerousCssUrls(cssText, warnings) {
         }
 
         const decodedVal = decodeCssObfuscation(rawVal).trim();
+        const isSafeFontDataUrl =
+            /^data\s*:\s*(?:font\/(?:ttf|otf|woff|woff2)|application\/(?:font-woff|font-woff2|x-font-ttf|x-font-opentype|vnd\.ms-fontobject))\s*;\s*base64\s*,\s*[A-Za-z0-9+/=\s]+$/i.test(
+                decodedVal
+            );
         const isExternalNet = /^(?:https?:)?\/\//i.test(decodedVal);
-        const isBadScheme = /^(?:javascript|vbscript|file|about)\s*:|^data\s*:\s*(?!image\/(?:png|jpeg|jpg|webp|gif|svg\+xml))/i.test(decodedVal);
+        const isBadScheme =
+            !isSafeFontDataUrl &&
+            /^(?:javascript|vbscript|file|about)\s*:|^data\s*:\s*(?!image\/(?:png|jpeg|jpg|webp|gif|svg\+xml))/i.test(decodedVal);
         const hasDangerousSvg = /^data\s*:\s*image\/svg\+xml/i.test(decodedVal) && isDangerousSvgDataUrl(decodedVal);
 
         if (isExternalNet || isBadScheme || hasDangerousSvg) {
@@ -773,6 +779,23 @@ export function sanitizeThemeCss(rawCss) {
     if (typeof rawCss !== 'string') return { css: '', warnings };
 
     let css = rawCss.replace(/^\uFEFF/, '');
+    const SAFE_GOOGLE_FONTS_IMPORT_RE =
+        /^@import\s+url\(\s*(['"]?)(https:\/\/fonts\.googleapis\.com\/css2?\?[A-Za-z0-9_.,:;+&=@%/-]+)\1\s*\)\s*;?$/i;
+    const savedFontImports = [];
+
+    // Сохраняем только чистые, не-обфусцированные @import Google Fonts из исходного CSS (до деобфускации!)
+    if (/@import/i.test(css)) {
+        css = css.replace(/@import\s*url\([^)]*\)\s*;?/gi, match => {
+            const trimmed = match.trim();
+            if (SAFE_GOOGLE_FONTS_IMPORT_RE.test(trimmed)) {
+                const token = `__STTG_SAFE_GFONT_${savedFontImports.length}__`;
+                savedFontImports.push(trimmed.endsWith(';') ? trimmed : `${trimmed};`);
+                return token;
+            }
+            return match;
+        });
+    }
+
     const deobf = decodeCssObfuscation(css);
 
     // Если в деобфусцированном CSS есть следы обфусцированных директив/конструкций, которых не видно напрямую — работаем по деобфусцированной версии
@@ -800,6 +823,10 @@ export function sanitizeThemeCss(rawCss) {
 
     css = scrubDangerousCssUrls(css, warnings);
     css = scrubDangerousImageSets(css, warnings);
+
+    for (let i = 0; i < savedFontImports.length; i++) {
+        css = css.replace(`__STTG_SAFE_GFONT_${i}__`, savedFontImports[i]);
+    }
 
     if (/(?:javascript|vbscript)\s*:|data\s*:\s*text\/html/i.test(css)) {
         warnings.push('Заблокированы опасные схемы javascript:/vbscript:/data:text/html.');

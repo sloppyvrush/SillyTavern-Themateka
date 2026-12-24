@@ -165,13 +165,15 @@ test('4. site/catalog.json валиден, содержит все 5 вариа�
     assert.equal(potoskuem.length, 5, 'Серия «Русская тоска · Потоскуем» должна включать все 5 перекрасов');
     const vedminArkan = cat.themes.filter(t => t.series?.id === 'vedmin-chas-arkan');
     assert.equal(vedminArkan.length, 4, 'Серия «vedmin-chas-arkan» должна включать 4 варианта');
+    const vedminTravnitsa = cat.themes.filter(t => t.series?.id === 'vedmin-chas-travnitsa');
+    assert.equal(vedminTravnitsa.length, 3, 'Серия «vedmin-chas-travnitsa» должна включать 3 варианта');
     const vedminStandalone = cat.themes.filter(t => t.collection === 'Ведьмин час' && !t.series);
-    assert.equal(vedminStandalone.length, 5, 'В коллекции «Ведьмин час» должно быть 5 отдельных карточек без серии');
+    assert.equal(vedminStandalone.length, 4, 'В коллекции «Ведьмин час» должно быть 4 отдельных карточки без серии');
     const vedminAll = cat.themes.filter(t => t.collection === 'Ведьмин час');
-    assert.equal(vedminAll.length, 9, 'Всего в коллекции «Ведьмин час» должно быть 9 тем');
+    assert.equal(vedminAll.length, 11, 'Всего в коллекции «Ведьмин час» должно быть 11 тем');
     const p96 = cat.themes.filter(t => t.series?.id === 'peterburg-96');
     assert.equal(p96.length, 9, 'Серия «Петербург-96» должна включать 9 тем');
-    assert.equal(cat.themes.length, 25, 'В каталоге должно быть 25 тем (5 Потоскуем + 9 Ведьмин час + 9 Петербург-96 + 2 демо)');
+    assert.equal(cat.themes.length, 27, 'В каталоге должно быть 27 тем (5 Потоскуем + 11 Ведьмин час + 9 Петербург-96 + 2 демо)');
 
     for (const t of cat.themes) {
         const rawFiles = rawCat.themes.find(x => x.id === t.id)?.files || {};
@@ -232,10 +234,13 @@ test('5. Баланс фигурных скобок {} в style.css, site/styles
     }
 });
 
-test('6. Аудит st-security-review: 0 eval / new Function, 0 внешних шрифтов Google Fonts CDN', () => {
+test('6. Аудит st-security-review: 0 eval / new Function, 0 внешних шрифтов Google Fonts CDN в коде расширения и сайта', () => {
     const codeExts = new Set(['.js', '.mjs', '.css', '.html', '.json']);
     const files = walkFiles(REPO_ROOT).filter(
-        f => codeExts.has(path.extname(f).toLowerCase()) && !f.endsWith('showcase.test.mjs')
+        f =>
+            codeExts.has(path.extname(f).toLowerCase()) &&
+            !f.endsWith('showcase.test.mjs') &&
+            !/[\\/]site[\\/]themes[\\/][^\\/]+[\\/]theme\.json$/i.test(f)
     );
 
     for (const f of files) {
@@ -365,10 +370,11 @@ test('7. Защита от XSS, javascript: схем и CSS-инъекций в�
     }
 });
 
-test('8. Санитизация CSS и объекта темы SillyTavern вырезает @import, внешние url(), // и обфускацию (\\40import, u/**/rl)', () => {
-    const dirtyCss = `\uFEFF@import url('https://fonts.googleapis.com/css2?family=Inter');
+test('8. Санитизация CSS: сохраняет Google Fonts @import и data:font/ttf, вырезает чужие @import, внешние url(), // и обфускацию (\\40import, u/**/rl)', () => {
+    const dirtyCss = `\uFEFF@import url('https://fonts.googleapis.com/css2?family=Inter&display=swap');
     @import"https://evil.cdn.example/no-space.css";
     \\40import "https://evil.cdn.example/hex-escape.css";
+    @font-face { font-family: "whtok"; src: url(data:font/ttf;base64,AAEAAA==) format("truetype"); }
     .mes { background: url("https://tracker.evil.example/pixel with spaces.png"); behavior: url(xss.htc); }
     .proto { background-image: u/**/rl("//proto.evil.example/a.png"); }
     .bad { background-image: url(javascript:alert(1)); }`;
@@ -376,7 +382,8 @@ test('8. Санитизация CSS и объекта темы SillyTavern вы�
     const { css, warnings } = sanitizeThemeCss(dirtyCss);
     assert.ok(warnings.length >= 4);
     assert.equal(css.includes('\uFEFF'), false);
-    assert.equal(/fonts\.googleapis\.com/i.test(css), false);
+    assert.ok(css.includes("@import url('https://fonts.googleapis.com/css2?family=Inter&display=swap');"), 'Легальный Google Fonts @import должен сохраняться');
+    assert.ok(css.includes('data:font/ttf;base64,AAEAAA=='), 'Встроенный шрифт data:font/ttf;base64 должен сохраняться');
     assert.equal(/evil\.cdn\.example/i.test(css), false);
     assert.equal(/tracker\.evil\.example/i.test(css), false);
     assert.equal(/proto\.evil\.example/i.test(css), false);
@@ -2127,13 +2134,13 @@ test('32. Панель «Тема для чата»: 2 колонки, без ti
     }
 });
 
-test('33. Все 23 авторские темы содержат блок [themateka-fix-v2] (без [themateka-fix-b5-b6]), валидный JSON, 0 BOM и баланс {}', () => {
+test('33. Все 25 авторских тем содержат блок [themateka-fix-v2] (без [themateka-fix-b5-b6]), @import шрифтов, валидный JSON, 0 BOM и баланс {}', () => {
     const themesRoot = path.join(REPO_ROOT, 'site', 'themes');
     const authorDirs = fs.readdirSync(themesRoot, { withFileTypes: true })
         .filter(d => d.isDirectory() && /^(potoskuem-|peterburg-96-|vedmin-chas-)/.test(d.name))
         .map(d => d.name)
         .sort();
-    assert.equal(authorDirs.length, 23, `Ожидалось ровно 23 авторские темы, найдено ${authorDirs.length}`);
+    assert.equal(authorDirs.length, 25, `Ожидалось ровно 25 авторских тем, найдено ${authorDirs.length}`);
 
     for (const dirName of authorDirs) {
         const themePath = path.join(themesRoot, dirName, 'theme.json');
@@ -2146,6 +2153,8 @@ test('33. Все 23 авторские темы содержат блок [thema
         const themeObj = JSON.parse(raw);
         const css = String(themeObj.custom_css || '');
 
+        assert.ok(css.includes("@import url('https://fonts.googleapis.com/css2?"), `Тема ${dirName} должна содержать Google Fonts @import`);
+        assert.equal(css.includes('R0lGODlhAQAB'), false, `Тема ${dirName} НЕ должна содержать битый GIF вместо шрифта`);
         assert.ok(css.includes('[themateka-fix-v2]'), `Тема ${dirName} должна содержать [themateka-fix-v2]`);
         assert.ok(css.includes('data-media-display="gallery"'), `Тема ${dirName} должна содержать data-media-display="gallery"`);
         assert.ok(css.includes('.ppc-copy-btn::before'), `Тема ${dirName} должна содержать .ppc-copy-btn::before`);
@@ -2228,6 +2237,53 @@ test('34. Тихое «Обновить», неразрушающий оверл
     const a = fs.readFileSync(path.join(REPO_ROOT, 'src', 'catalog-core.js'));
     const b = fs.readFileSync(path.join(REPO_ROOT, 'site', 'lib', 'catalog-core.js'));
     assert.equal(Buffer.compare(a, b), 0, 'src/catalog-core.js и site/lib/catalog-core.js должны совпадать байт-в-байт');
+});
+
+test('35. Тёмные перекрасы «Травницы» (Ночной сбор и Полынь): серия из 3 вариантов, 0 светлых остатков, WCAG AA >= 4.5:1 и паритет security.js', () => {
+    const rawCat = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8'));
+    const travVariants = rawCat.themes.filter(t => t.series?.id === 'vedmin-chas-travnitsa').sort((a, b) => a.series.order - b.series.order);
+    assert.equal(travVariants.length, 3, 'Серия vedmin-chas-travnitsa должна содержать ровно 3 варианта');
+    assert.deepEqual(travVariants.map(t => t.series.variantLabel), ['Пергамент', 'Ночной сбор', 'Полынь']);
+
+    const hexLum = hex => {
+        const h = hex.replace('#', '');
+        const ch = i => {
+            const v = parseInt(h.slice(i, i + 2), 16) / 255;
+            return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+        };
+        return 0.2126 * ch(0) + 0.7152 * ch(2) + 0.0722 * ch(4);
+    };
+    const ratio = (a, b) => {
+        const la = hexLum(a), lb = hexLum(b);
+        return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+    };
+
+    const specs = [
+        ['vedmin-chas-travnitsa-nochnoy-sbor', '#1a2116', ['#e5dcc4', '#a99f82', '#e3a872', '#b3d47c', '#d89d76', '#9fc068']],
+        ['vedmin-chas-travnitsa-polyn', '#171f1d', ['#dde5e0', '#95a9a1', '#c5b2db', '#9ed4b6', '#d4b58e', '#89b8a3']],
+    ];
+    for (const [slug, bg, fgs] of specs) {
+        const themePath = path.join(REPO_ROOT, 'site', 'themes', slug, 'theme.json');
+        const obj = JSON.parse(fs.readFileSync(themePath, 'utf8'));
+        const css = String(obj.custom_css || '').toLowerCase();
+        for (const bad of ['#f3ead0', '#e6dbbb', '#e4d2a8', '#d6caa8', '#f6eed6', '#2e2a1e']) {
+            assert.equal(css.includes(bad), false, `${slug} не должен содержать светлый токен ${bad}`);
+        }
+        assert.ok(fs.existsSync(path.join(REPO_ROOT, 'site', 'themes', slug, 'preview-desktop.jpg')), `${slug} должен иметь живое превью preview-desktop.jpg`);
+        assert.equal(fs.existsSync(path.join(REPO_ROOT, 'site', 'themes', slug, 'bg-desktop.jpg')), false, `${slug} не должен содержать ИИ-обои bg-desktop.jpg`);
+        for (const fg of fgs) {
+            assert.ok(ratio(fg, bg) >= 4.5, `${slug} контраст ${fg} на ${bg} должен быть >= 4.5:1`);
+        }
+        const san = sanitizeThemeCss(obj.custom_css);
+        assert.equal(san.warnings.some(w => /@import|url\(/i.test(w)), false, `${slug} не должен терять @import или url() шрифтов: ${san.warnings.join('; ')}`);
+        assert.ok(san.css.includes('data:font/ttf;base64,'));
+        assert.ok(san.css.includes("@import url('https://fonts.googleapis.com/css2?"));
+    }
+
+    // Паритет src/security.js === site/lib/security.js
+    const sa = fs.readFileSync(path.join(REPO_ROOT, 'src', 'security.js'));
+    const sb = fs.readFileSync(path.join(REPO_ROOT, 'site', 'lib', 'security.js'));
+    assert.equal(Buffer.compare(sa, sb), 0, 'src/security.js и site/lib/security.js должны совпадать байт-в-байт');
 });
 
 console.log(`\nВСЕ ТЕСТЫ ПРОЙДЕНЫ УСПЕШНО: ${passed}/${passed}!`);
