@@ -806,8 +806,8 @@ export function sanitizeThemeCss(rawCss) {
             (deobf.match(/(?:-webkit-)?image-set\s*\(/gi) || []).length > (css.match(/(?:-webkit-)?image-set\s*\(/gi) || []).length) ||
         (/(?:https?:\/\/|\/\/|data\s*:\s*text\/html)/i.test(deobf) &&
             !/(?:https?:\/\/|\/\/|data\s*:\s*text\/html)/i.test(css)) ||
-        (/(?:javascript|vbscript)\s*:|expression\s*\(|-moz-binding\s*:|behavior\s*:/i.test(deobf) &&
-            !/(?:javascript|vbscript)\s*:|expression\s*\(|-moz-binding\s*:|behavior\s*:/i.test(css));
+        (/(?:javascript|vbscript)\s*:|expression\s*\(|-moz-binding\s*:|(?:^|[;{\s])behavior\s*:/i.test(deobf) &&
+            !/(?:javascript|vbscript)\s*:|expression\s*\(|-moz-binding\s*:|(?:^|[;{\s])behavior\s*:/i.test(css));
 
     if (hasObfuscatedThreat) {
         warnings.push('Раскрыта CSS-обфускация (комментарии/hex-эскейпы) для очистки.');
@@ -834,11 +834,11 @@ export function sanitizeThemeCss(rawCss) {
         css = css.replace(/data\s*:\s*text\/html/gi, 'blocked:text/plain');
     }
 
-    if (/expression\s*\(|-moz-binding\s*:|behavior\s*:/i.test(css)) {
+    if (/expression\s*\(|-moz-binding\s*:|(?:^|[;{\s])behavior\s*:/i.test(css)) {
         warnings.push('Удалены устаревшие исполняемые CSS-конструкции.');
         css = css.replace(/expression\s*\(/gi, 'noop(');
         css = css.replace(/-moz-binding\s*:/gi, '--blocked-binding:');
-        css = css.replace(/behavior\s*:/gi, '--blocked-behavior:');
+        css = css.replace(/(^|[;{\s])behavior\s*:/gi, '$1--blocked-behavior:');
     }
 
     if (/<\/?style|<\/?script/i.test(css)) {

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "catalogVersion": "2026.12.24-3",
+  "catalogVersion": "2026.12.24-4",
   "updatedAt": "2026-12-24T21:13:32Z",
   "title": "Тематека · Themateka — Витрина тем SillyTavern",
   "botUrl": "https://t.me/SloppyHelper_bot",
@@ -105,7 +105,7 @@
       "stThemeName": "Русская тоска · Потоскуем",
       "title": "Русская тоска · Потоскуем",
       "description": "Панельки в сумерках, тёплые окна, магнитофонная REC-индикация стриминга, сворачиваемая верхняя панель и фирменная заставка с живыми окнами.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-16T20:15:00Z",
       "isNew": true,
       "author": {
@@ -180,8 +180,9 @@
         "previewMobile": "themes/potoskuem-red/preview-mobile.jpg",
         "wallpaperDesktop": "themes/potoskuem-red/bg-desktop.jpg",
         "wallpaperMobile": "themes/potoskuem-red/bg-mobile.jpg",
-        "sizeBytes": 1296698
-      }
+        "sizeBytes": 1297142
+      },
+      "sizeBytes": 1297142
     },
     {
       "id": "potoskuem-lamp",
@@ -189,7 +190,7 @@
       "stThemeName": "Русская тоска · Потоскуем (Лампа)",
       "title": "Русская тоска · Потоскуем (Лампа)",
       "description": "Тёплый янтарный свет кухонной лампы сквозь зимний двор, мягкое медовое свечение дока, кассетная дорожка и ламповая заставка.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-16T20:14:00Z",
       "isNew": true,
       "author": {
@@ -264,8 +265,9 @@
         "previewMobile": "themes/potoskuem-lamp/preview-mobile.jpg",
         "wallpaperDesktop": "themes/potoskuem-lamp/bg-desktop.jpg",
         "wallpaperMobile": "themes/potoskuem-lamp/bg-mobile.jpg",
-        "sizeBytes": 1333802
-      }
+        "sizeBytes": 1334246
+      },
+      "sizeBytes": 1334246
     },
     {
       "id": "potoskuem-blue",
@@ -273,7 +275,7 @@
       "stThemeName": "Русская тоска · Потоскуем (Голубой)",
       "title": "Русская тоска · Потоскуем (Голубой)",
       "description": "Морозные синие сумерки спального района, луна и звёзды на кнопке отправки, холодный телевизионный отсвет в окнах.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-16T20:13:00Z",
       "isNew": true,
       "author": {
@@ -348,8 +350,9 @@
         "previewMobile": "themes/potoskuem-blue/preview-mobile.jpg",
         "wallpaperDesktop": "themes/potoskuem-blue/bg-desktop.jpg",
         "wallpaperMobile": "themes/potoskuem-blue/bg-mobile.jpg",
-        "sizeBytes": 1320305
-      }
+        "sizeBytes": 1320749
+      },
+      "sizeBytes": 1320749
     },
     {
       "id": "potoskuem-phyto",
@@ -357,7 +360,7 @@
       "stThemeName": "Русская тоска · Потоскуем (Фитолампа)",
       "title": "Русская тоска · Потоскуем (Фитолампа)",
       "description": "Неоново-розовое окно с фитолампой на верхнем этаже и живой зелёный росток на кнопке отправки посреди зимней ночи.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-16T20:12:00Z",
       "isNew": true,
       "author": {
@@ -433,8 +436,9 @@
         "previewMobile": "themes/potoskuem-phyto/preview-mobile.jpg",
         "wallpaperDesktop": "themes/potoskuem-phyto/bg-desktop.jpg",
         "wallpaperMobile": "themes/potoskuem-phyto/bg-mobile.jpg",
-        "sizeBytes": 1326985
-      }
+        "sizeBytes": 1327429
+      },
+      "sizeBytes": 1327429
     },
     {
       "id": "potoskuem-ny",
@@ -442,7 +446,7 @@
       "stThemeName": "Русская тоска · Потоскуем (Новогодний)",
       "title": "Русская тоска · Потоскуем (Новогодний)",
       "description": "Разноцветная оконная гирлянда, новогодняя звезда на отправке, тёплый снег и праздничный перелив надписи «ПОТОСКУЕМ?».",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-16T20:11:00Z",
       "isNew": true,
       "author": {
@@ -520,8 +524,9 @@
         "previewMobile": "themes/potoskuem-ny/preview-mobile.jpg",
         "wallpaperDesktop": "themes/potoskuem-ny/bg-desktop.jpg",
         "wallpaperMobile": "themes/potoskuem-ny/bg-mobile.jpg",
-        "sizeBytes": 1366517
-      }
+        "sizeBytes": 1366961
+      },
+      "sizeBytes": 1366961
     },
     {
       "id": "vedmin-chas-arkan",
@@ -529,7 +534,7 @@
       "stThemeName": "Ведьмин час · Аркан",
       "title": "Ведьмин час · Аркан",
       "description": "Мистический салон таро в свете свечей: аметистовые тени, серебряные рамки, уведомления и видеозаставка загрузки.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T20:09:00Z",
       "isNew": true,
       "author": {
@@ -610,7 +615,7 @@
             "filename": "Ведьмин час · Аркан.jpg"
           }
         ],
-        "sizeBytes": 331390,
+        "sizeBytes": 331834,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -618,7 +623,8 @@
           "poster": "themes/vedmin-chas-arkan/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 331834
     },
     {
       "id": "vedmin-chas-arkan-ezhevika",
@@ -626,7 +632,7 @@
       "stThemeName": "Ведьмин час · Аркан (Ежевика)",
       "title": "Ведьмин час · Аркан (Ежевика)",
       "description": "Ягодно-ежевичный перекрас «Аркана»: глубокий винный бархат, пыльно-розовые акценты и мягкое свечение свечей.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T20:08:00Z",
       "isNew": true,
       "author": {
@@ -708,7 +714,7 @@
             "filename": "Ведьмин час · Аркан (Ежевика).jpg"
           }
         ],
-        "sizeBytes": 331385,
+        "sizeBytes": 331829,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -716,7 +722,8 @@
           "poster": "themes/vedmin-chas-arkan-ezhevika/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 331829
     },
     {
       "id": "vedmin-chas-arkan-fiolet",
@@ -724,7 +731,7 @@
       "stThemeName": "Ведьмин час · Аркан (Полуночный фиолет)",
       "title": "Ведьмин час · Аркан (Полуночный фиолет)",
       "description": "Холодный полуночный перекрас «Аркана»: индиго, мягкий неон аметиста и чёткий контраст для ночного чтения.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T20:07:00Z",
       "isNew": true,
       "author": {
@@ -806,7 +813,7 @@
             "filename": "Ведьмин час · Аркан (Полуночный фиолет).jpg"
           }
         ],
-        "sizeBytes": 331439,
+        "sizeBytes": 331883,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -814,7 +821,8 @@
           "poster": "themes/vedmin-chas-arkan-fiolet/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 331883
     },
     {
       "id": "vedmin-chas-arkan-tuman",
@@ -822,7 +830,7 @@
       "stThemeName": "Ведьмин час · Аркан (Тихий туман)",
       "title": "Ведьмин час · Аркан (Тихий туман)",
       "description": "Спокойный дымчатый перекрас «Аркана»: приглушённый серо-голубой туман и бархатная графика без лишней резкости.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T20:06:00Z",
       "isNew": true,
       "author": {
@@ -903,7 +911,7 @@
             "filename": "Ведьмин час · Аркан (Тихий туман).jpg"
           }
         ],
-        "sizeBytes": 331428,
+        "sizeBytes": 331872,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -911,7 +919,8 @@
           "poster": "themes/vedmin-chas-arkan-tuman/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 331872
     },
     {
       "id": "vedmin-chas-bayou",
@@ -919,7 +928,7 @@
       "stThemeName": "Ведьмин час · Байю",
       "title": "Байю",
       "description": "Ночное болото со светлячками: изумрудные тени, масляные фонари, атмосферные уведомления и видеозаставка.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T20:05:00Z",
       "isNew": true,
       "author": {
@@ -994,7 +1003,7 @@
             "filename": "Ведьмин час · Байю.jpg"
           }
         ],
-        "sizeBytes": 361174,
+        "sizeBytes": 361618,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -1002,7 +1011,8 @@
           "poster": "themes/vedmin-chas-bayou/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 361618
     },
     {
       "id": "vedmin-chas-nav",
@@ -1010,7 +1020,7 @@
       "stThemeName": "Ведьмин час · Навь",
       "title": "Навь",
       "description": "Славянский тёмный лес и красная нить судьбы: сумрачная дремучая палитра, багряные акценты и живая заставка.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T20:04:00Z",
       "isNew": true,
       "author": {
@@ -1085,7 +1095,7 @@
             "filename": "Ведьмин час · Навь.jpg"
           }
         ],
-        "sizeBytes": 351009,
+        "sizeBytes": 351453,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -1093,7 +1103,8 @@
           "poster": "themes/vedmin-chas-nav/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 351453
     },
     {
       "id": "vedmin-chas-ofrenda",
@@ -1101,7 +1112,7 @@
       "stThemeName": "Ведьмин час · Офренда",
       "title": "Офренда",
       "description": "Домашний алтарь Дня мёртвых: тёплые бархатцы, янтарный свет свечей, яркие уведомления и видеозаставка.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T20:03:00Z",
       "isNew": true,
       "author": {
@@ -1177,7 +1188,7 @@
             "filename": "Ведьмин час · Офренда.jpg"
           }
         ],
-        "sizeBytes": 366402,
+        "sizeBytes": 366846,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -1185,7 +1196,8 @@
           "poster": "themes/vedmin-chas-ofrenda/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 366846
     },
     {
       "id": "vedmin-chas-seans",
@@ -1193,7 +1205,7 @@
       "stThemeName": "Ведьмин час · Сеанс",
       "title": "Сеанс",
       "description": "Викторианский спиритический сеанс: сепия и полночь, планшетка, два варианта превью, двое обоев и заставка.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T20:02:00Z",
       "isNew": true,
       "author": {
@@ -1281,7 +1293,7 @@
             "filename": "Ведьмин час · Сеанс 2.jpg"
           }
         ],
-        "sizeBytes": 352753,
+        "sizeBytes": 353197,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -1289,7 +1301,8 @@
           "poster": "themes/vedmin-chas-seans/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 353197
     },
     {
       "id": "vedmin-chas-travnitsa",
@@ -1297,7 +1310,7 @@
       "stThemeName": "Ведьмин час · Травница",
       "title": "Травница",
       "description": "Домик ведьмы-травницы: пучки сушёных трав, мягкий свет очага, ступка и двое уютных ночных обоев.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T20:01:00Z",
       "isNew": true,
       "author": {
@@ -1386,7 +1399,7 @@
             "filename": "Ведьмин час · Травница 2.jpg"
           }
         ],
-        "sizeBytes": 351221,
+        "sizeBytes": 351665,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -1394,7 +1407,8 @@
           "poster": "themes/vedmin-chas-travnitsa/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 351665
     },
     {
       "id": "vedmin-chas-travnitsa-nochnoy-sbor",
@@ -1403,7 +1417,7 @@
       "stThemeName": "Ведьмин час · Травница (Ночной сбор)",
       "collection": "Ведьмин час",
       "description": "Тёмный ночной перекрас «Травницы»: глубокий мохово-хвойный гербарий, свечное медовое золото, полынно-шалфейная речь и мягкие тёплые акценты для долгого чтения.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-24T22:30:00Z",
       "isNew": true,
       "author": {
@@ -1461,7 +1475,7 @@
           }
         ],
         "wallpapers": [],
-        "sizeBytes": 351339,
+        "sizeBytes": 351783,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -1469,7 +1483,8 @@
           "poster": "themes/vedmin-chas-travnitsa-nochnoy-sbor/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 351783
     },
     {
       "id": "vedmin-chas-travnitsa-polyn",
@@ -1478,7 +1493,7 @@
       "stThemeName": "Ведьмин час · Травница (Полынь)",
       "collection": "Ведьмин час",
       "description": "Прохладный лунный перекрас «Травницы»: дымчатый сланец, серебристый шалфей и бледная лаванда под росой полнолуния.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-24T22:30:00Z",
       "isNew": true,
       "author": {
@@ -1536,7 +1551,7 @@
           }
         ],
         "wallpapers": [],
-        "sizeBytes": 351315,
+        "sizeBytes": 351759,
         "splash": {
           "kind": "splash",
           "type": "video",
@@ -1544,7 +1559,8 @@
           "poster": "themes/vedmin-chas-travnitsa-polyn/preview-desktop.jpg",
           "label": "Заставка"
         }
-      }
+      },
+      "sizeBytes": 351759
     },
     {
       "id": "peterburg-96-belaya-noch",
@@ -1552,7 +1568,7 @@
       "stThemeName": "Петербург-96 · Белая ночь",
       "title": "Петербург-96 · Белая ночь",
       "description": "Светлые сумерки белой ночи над разводными мостами, жемчужное небо и тихий ленинградский джаз.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T19:09:00Z",
       "isNew": true,
       "author": {
@@ -1632,8 +1648,9 @@
             "filename": "Петербург-96 · Белая ночь.jpg"
           }
         ],
-        "sizeBytes": 308559
-      }
+        "sizeBytes": 309003
+      },
+      "sizeBytes": 309003
     },
     {
       "id": "peterburg-96-dvor",
@@ -1641,7 +1658,7 @@
       "stThemeName": "Петербург-96 · Двор",
       "title": "Петербург-96 · Двор",
       "description": "Питерский двор-колодец девяностых: арки, тёплые окна, два варианта обоев на выбор.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T19:08:00Z",
       "isNew": true,
       "author": {
@@ -1728,8 +1745,9 @@
             "filename": "Петербург-96 · Двор 2.jpg"
           }
         ],
-        "sizeBytes": 308629
-      }
+        "sizeBytes": 309073
+      },
+      "sizeBytes": 309073
     },
     {
       "id": "peterburg-96-kuhnya",
@@ -1737,7 +1755,7 @@
       "stThemeName": "Петербург-96 · Кухня",
       "title": "Петербург-96 · Кухня",
       "description": "Ночной разговор на кухне: янтарный абажур, остывающий чай и газетные вырезки.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T19:07:00Z",
       "isNew": true,
       "author": {
@@ -1817,8 +1835,9 @@
             "filename": "Петербург-96 · Кухня.jpg"
           }
         ],
-        "sizeBytes": 313039
-      }
+        "sizeBytes": 313483
+      },
+      "sizeBytes": 313483
     },
     {
       "id": "peterburg-96-laryok",
@@ -1826,7 +1845,7 @@
       "stThemeName": "Петербург-96 · Ларёк",
       "title": "Петербург-96 · Ларёк",
       "description": "Круглосуточный ларёк на углу в девяносто шестом: неоновая вывеска, кассеты и фирменные уведомления.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T19:06:00Z",
       "isNew": true,
       "author": {
@@ -1907,8 +1926,9 @@
             "filename": "Петербург-96 · Ларёк.jpg"
           }
         ],
-        "sizeBytes": 314329
-      }
+        "sizeBytes": 314773
+      },
+      "sizeBytes": 314773
     },
     {
       "id": "peterburg-96-liteyny",
@@ -1916,7 +1936,7 @@
       "stThemeName": "Петербург-96 · Литейный",
       "title": "Петербург-96 · Литейный",
       "description": "Строгий проспект в дождливых сумерках: латунные таблички, гранит и архивная эстетика.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T19:05:00Z",
       "isNew": true,
       "author": {
@@ -1996,8 +2016,9 @@
             "filename": "Петербург-96 · Литейный.jpg"
           }
         ],
-        "sizeBytes": 308145
-      }
+        "sizeBytes": 308589
+      },
+      "sizeBytes": 308589
     },
     {
       "id": "peterburg-96-asphalt",
@@ -2005,7 +2026,7 @@
       "stThemeName": "Петербург-96 · Мокрый асфальт",
       "title": "Петербург-96 · Мокрый асфальт",
       "description": "Сдержанная нуар-эстетика дождливого Питера девяностых: чёткая протокольная вёрстка и мгновенный отклик.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T19:04:00Z",
       "isNew": true,
       "author": {
@@ -2085,8 +2106,9 @@
             "filename": "Петербург-96 · Мокрый асфальт.jpg"
           }
         ],
-        "sizeBytes": 315229
-      }
+        "sizeBytes": 315673
+      },
+      "sizeBytes": 315673
     },
     {
       "id": "peterburg-96-neva",
@@ -2094,7 +2116,7 @@
       "stThemeName": "Петербург-96 · Нева",
       "title": "Петербург-96 · Нева",
       "description": "Холодная гладь Невы в предрассветной дымке, отражения фонарей и глубокий синий контраст.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T19:03:00Z",
       "isNew": true,
       "author": {
@@ -2174,8 +2196,9 @@
             "filename": "Петербург-96 · Нева.jpg"
           }
         ],
-        "sizeBytes": 312252
-      }
+        "sizeBytes": 312696
+      },
+      "sizeBytes": 312696
     },
     {
       "id": "peterburg-96-podezd",
@@ -2183,7 +2206,7 @@
       "stThemeName": "Петербург-96 · Подъезд",
       "title": "Петербург-96 · Подъезд",
       "description": "Зелёная масляная краска парадной, почтовые ящики и тихий свет на лестничной клетке.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T19:02:00Z",
       "isNew": true,
       "author": {
@@ -2263,8 +2286,9 @@
             "filename": "Петербург-96 · Подъезд.jpg"
           }
         ],
-        "sizeBytes": 311865
-      }
+        "sizeBytes": 312309
+      },
+      "sizeBytes": 312309
     },
     {
       "id": "peterburg-96-protokol",
@@ -2272,7 +2296,7 @@
       "stThemeName": "Петербург-96 · Протокол",
       "title": "Петербург-96 · Протокол",
       "description": "Машинописный архивный протокол: строгий моноширинный ритм и минималистичная читаемость.",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "publishedAt": "2026-12-22T19:01:00Z",
       "isNew": true,
       "author": {
@@ -2352,8 +2376,9 @@
             "filename": "Петербург-96 · Протокол.jpg"
           }
         ],
-        "sizeBytes": 307222
-      }
+        "sizeBytes": 307666
+      },
+      "sizeBytes": 307666
     },
     {
       "id": "nordic-linen-minimal",

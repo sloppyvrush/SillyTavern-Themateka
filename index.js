@@ -206,7 +206,16 @@ function hydrateStateFromSettings() {
     uiState.installWallpapers = s.installWallpapersByDefault !== false;
     uiState.seenIds = new Set(Array.isArray(s.seenThemeIds) ? s.seenThemeIds : []);
     uiState.subscribedAuthors = new Set(Array.isArray(s.subscribedAuthors) ? s.subscribedAuthors : ['slopi']);
-    uiState.installedMap = Object.assign({}, s.installedThemes || {});
+    const rawInstalled = s.installedThemes && typeof s.installedThemes === 'object' ? s.installedThemes : {};
+    const normInstalled = {};
+    for (const [k, entry] of Object.entries(rawInstalled)) {
+        if (!entry || typeof entry !== 'object') continue;
+        const stName = typeof entry.stThemeName === 'string'
+            ? entry.stThemeName
+            : (typeof entry.stThemeName?.themeName === 'string' ? entry.stThemeName.themeName : '');
+        normInstalled[k] = Object.assign({}, entry, { stThemeName: stName });
+    }
+    uiState.installedMap = normInstalled;
     uiState.chatBindings = s.chatThemeBindings && typeof s.chatThemeBindings === 'object' ? Object.assign({}, s.chatThemeBindings) : {};
     uiState.pairedWallpapersMap = s.pairedWallpapersMap && typeof s.pairedWallpapersMap === 'object' ? s.pairedWallpapersMap : {};
     uiState.wallpaperMetaMap = s.wallpaperMetaMap && typeof s.wallpaperMetaMap === 'object' ? s.wallpaperMetaMap : {};
@@ -1082,9 +1091,10 @@ async function handleUpdateThemeOnly(themeId) {
         setStatus(`Обновляю файлы темы «${theme.title}» до v${theme.version}...`, 'info', 0);
         await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
         const rawJson = await fetchCatalogThemeJson(theme);
-        const savedName = await saveStThemeWithoutApplying(rawJson, {
+        const savedResult = await saveStThemeWithoutApplying(rawJson, {
             fallbackName: theme.stThemeName || theme.title,
         });
+        const savedName = typeof savedResult === 'string' ? savedResult : (savedResult?.themeName || '');
 
         uiState.installedMap[theme.id] = {
             version: theme.version,

@@ -2286,4 +2286,18 @@ test('35. Тёмные перекрасы «Травницы» (Ночной с�
     assert.equal(Buffer.compare(sa, sb), 0, 'src/security.js и site/lib/security.js должны совпадать байт-в-байт');
 });
 
+test('36. sanitizeThemeCss сохраняет scroll-behavior/overscroll-behavior, но блокирует standalone behavior:', () => {
+    const clean = sanitizeThemeCss('*{scroll-behavior: auto !important; overscroll-behavior: contain;}');
+    assert.equal(clean.warnings.length, 0, 'scroll-behavior и overscroll-behavior не должны давать ложных предупреждений');
+    assert.ok(clean.css.includes('scroll-behavior: auto !important;'));
+    assert.ok(clean.css.includes('overscroll-behavior: contain;'));
+
+    const evil = sanitizeThemeCss('div{behavior: url(evil.htc);}');
+    assert.ok(evil.warnings.length > 0, 'standalone behavior: должен блокироваться');
+    assert.ok(evil.css.includes('--blocked-behavior:'));
+
+    const evilStart = sanitizeThemeCss('behavior: url(evil.htc);');
+    assert.ok(evilStart.css.includes('--blocked-behavior:'));
+});
+
 console.log(`\nВСЕ ТЕСТЫ ПРОЙДЕНЫ УСПЕШНО: ${passed}/${passed}!`);
