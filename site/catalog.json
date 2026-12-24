@@ -7,7 +7,7 @@
   "repoUrl": "https://github.com/sloppyvrush/SillyTavern-Themateka",
   "statsApiUrl": "https://thematekasloppy.duckdns.org/api/stats",
   "submitApiUrl": "https://thematekasloppy.duckdns.org/api/submit",
-  "miniAppUrl": "https://thematekasloppy.duckdns.org/miniapp/",
+  "miniAppUrl": "https://sloppyvrush.github.io/SillyTavern-Themateka/miniapp/",
   "categories": [
     {
       "id": "minimalism",

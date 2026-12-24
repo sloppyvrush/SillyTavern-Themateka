@@ -740,7 +740,7 @@ test('14. Лайки и скачивания: строго https statsApiUrl, no
     const raw = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8'));
     assert.equal(raw.statsApiUrl, 'https://thematekasloppy.duckdns.org/api/stats');
     assert.equal(raw.submitApiUrl, 'https://thematekasloppy.duckdns.org/api/submit');
-    assert.equal(raw.miniAppUrl, 'https://thematekasloppy.duckdns.org/miniapp/');
+    assert.equal(raw.miniAppUrl, 'https://sloppyvrush.github.io/SillyTavern-Themateka/miniapp/');
 
     const evil = normalizeCatalog({ ...raw, statsApiUrl: 'javascript:alert(1)' }, './');
     assert.equal(evil.statsApiUrl, '', 'javascript: в statsApiUrl отбрасывается');
