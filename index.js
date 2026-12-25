@@ -130,6 +130,7 @@ const uiState = {
     activeTab: 'showcase', // 'showcase' | 'whatsnew' | 'authors' | 'installed' | 'wallpapers'
     sourcePanelOpen: false,
     chatPanelOpen: false,
+    mobileFiltersOpen: false,
     chatBindScope: 'chat', // 'chat' | 'character'
     chatBindThemeName: '',
     chatBindWithWp: true,
@@ -1454,8 +1455,18 @@ async function onModalClick(e) {
 
         case 'toggle-source-panel':
             uiState.sourcePanelOpen = !uiState.sourcePanelOpen;
+            if (uiState.sourcePanelOpen) uiState.chatPanelOpen = false;
             renderModal();
+            if (uiState.sourcePanelOpen && window.innerWidth <= 820) {
+                const shell = getModalRoot()?.querySelector?.('.sttg-shell');
+                if (shell) shell.scrollTop = 0;
+            }
             break;
+
+        case 'toggle-mobile-filters':
+            uiState.mobileFiltersOpen = !uiState.mobileFiltersOpen;
+            renderModal();
+            return;
 
         case 'toggle-anim-setting': {
             const s = ensureSettingsObject();
@@ -1610,6 +1621,10 @@ async function onModalClick(e) {
                 uiState.chatBindWithWp = existingBind ? existingBind.withWallpapers !== false : true;
             }
             renderModal();
+            if (uiState.chatPanelOpen && window.innerWidth <= 820) {
+                const shell = getModalRoot()?.querySelector?.('.sttg-shell');
+                if (shell) shell.scrollTop = 0;
+            }
             break;
 
         case 'chat-bind-scope': {
