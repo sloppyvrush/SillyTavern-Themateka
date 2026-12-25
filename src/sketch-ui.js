@@ -20,7 +20,6 @@ const SKETCH_TARGETS = [
     ['.sttg-tab.is-active', 'underline'],
     ['.sttg-quick-add.is-active', 'underline'],
     ['.sttg-quick-chat', 'box-light'],
-    ['.sttg-search-box', 'line'],
     ['.sttg-tog-box', 'box-light'],
     ['.sttg-sort-ring', 'circle'],
     ['.sttg-detail-wp-card', 'box-light'],

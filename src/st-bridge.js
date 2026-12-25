@@ -840,6 +840,50 @@ export function getActiveChatOverlayThemeName() {
 }
 
 /**
+ * Проверяет, есть ли в кэше текущей сессии свежеобновлённая версия темы.
+ * @param {string} stThemeName
+ * @returns {boolean}
+ */
+export function hasUpdatedThemeInCache(stThemeName) {
+    const clean = String(stThemeName || '').trim();
+    return Boolean(clean && updatedThemeCache.has(clean));
+}
+
+/**
+ * Тихо обновляет скрытую главную тему (#custom-style и savedMainRootVars), пока поверх неё
+ * активен пер-чат оверлей, чтобы не сбивать вид открытого чата и вернуть уже свежую главную тему при выходе.
+ * @param {unknown} rawThemeJson
+ * @returns {Promise<boolean>}
+ */
+export async function syncUnderlyingMainThemeCssInCache(rawThemeJson) {
+    if (typeof document === 'undefined' || !rawThemeJson) return false;
+    const { theme: cleanTheme } = sanitizeStThemeObject(rawThemeJson, getActiveStThemeName() || 'Тема');
+    const mainStyle = document.getElementById('custom-style');
+    if (mainStyle) {
+        mainStyle.innerHTML = cleanTheme.custom_css || '';
+    }
+    if (savedMainRootVars) {
+        const fakeStyle = {
+            setProperty(name, val) {
+                savedMainRootVars[name] = val;
+            },
+        };
+        applyThemeVarsToRoot(cleanTheme, fakeStyle);
+    }
+    try {
+        const puMod = await import('/scripts/power-user.js');
+        if (puMod.power_user) {
+            const curName = puMod.power_user.theme;
+            Object.assign(puMod.power_user, cleanTheme);
+            puMod.power_user.theme = curName;
+        }
+    } catch {
+        /* ignore */
+    }
+    return true;
+}
+
+/**
  * Меняет ТОЛЬКО визуальный фон #bg1 для открытого чата, НЕ трогая главные обои Таверны (background_settings).
  * @param {string} bgFileName
  * @returns {boolean}

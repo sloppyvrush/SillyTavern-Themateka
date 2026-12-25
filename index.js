@@ -3,12 +3,13 @@
 
 import { escapeHtml, normalizeCatalog, sanitizeUrl, sanitizeStThemeObject } from './src/security.js';
 import { decorateSketchShell } from './src/sketch-ui.js';
-import { icoDesktopSvg, icoMobileSvg, icoSketchCloseSvg } from './src/ui-icons.js';
+import { icoDesktopSvg, icoMobileSvg, icoSketchCloseSvg, icoSearchSpiralSvg } from './src/ui-icons.js';
 import {
     CATALOG_PRESET_URLS,
     SLOPPY_HELPER_BOT_URL,
     STYLE_LABELS,
     detectCatalogUrlPreset,
+    compareVersions,
     createDefaultFilters,
     resolveCatalogCategories,
     deriveCreatorAuthorFields,
@@ -41,6 +42,8 @@ import {
     applyChatThemeOverlay,
     clearChatThemeOverlay,
     getActiveChatOverlayThemeName,
+    hasUpdatedThemeInCache,
+    syncUnderlyingMainThemeCssInCache,
     applyChatWallpaperOverlay,
     clearChatWallpaperOverlay,
     fetchExistingStBackgrounds,
@@ -77,6 +80,7 @@ function defaultSettings() {
         primaryCatalogUrl: CATALOG_PRESET_URLS.githubRaw,
         fallbackCatalogUrl: CATALOG_PRESET_URLS.githubPages,
         notifyMode: 'off', // уведомления о новинках убраны: о новых темах говорит бейдж «Новинки»
+        autoUpdateThemes: true,
         animations: true,
         applySound: true,
         statsEnabled: true,
@@ -119,6 +123,8 @@ let searchDebounceTimer = null;
 let chatSwitchInFlight = false;
 let lastBoundChatActive = false;
 let viewedCatalogInOpenSession = false;
+let lastCatalogLoadedAt = 0;
+let autoUpdatePromise = null;
 let shadowHostEl = null;
 let shadowRootEl = null;
 let shadowWallEl = null;
@@ -398,6 +404,8 @@ function paintStatusBannerInPlace() {
         main.prepend(toast);
     }
     toast.className = `sttg-status-toast sttg-status-${kind}`;
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
     toast.textContent = b.text;
 }
 
@@ -551,6 +559,7 @@ async function loadCatalog(showToastOnManual = false) {
             refreshThemeStats();
             syncDetectedLocalStThemes();
             updateUnreadBadges();
+            lastCatalogLoadedAt = Date.now();
             if (showToastOnManual) {
                 if (hadRemoteCandidate && url === LOCAL_CATALOG_URL) {
                     setStatus(
@@ -563,6 +572,7 @@ async function loadCatalog(showToastOnManual = false) {
                 }
             }
             if (isOpen) renderModal();
+            void autoUpdateInstalledCatalogThemes({ showToastIfOpen: isOpen || showToastOnManual });
             return catalogData;
         } catch (err) {
             lastErr = err;
@@ -973,16 +983,105 @@ async function fetchCatalogThemeJson(theme) {
     if (!theme?.files?.themeJson) {
         throw new Error('У карточки темы не указан файл theme.json.');
     }
+    const baseUrl = theme.files.themeJson;
+    const verParam = theme.version ? `${baseUrl.includes('?') ? '&' : '?'}v=${encodeURIComponent(theme.version)}` : '';
+    const fetchUrl = `${baseUrl}${verParam}`;
     const isCrossOriginTheme =
-        /^https?:\/\//i.test(theme.files.themeJson) &&
-        (typeof location === 'undefined' || !theme.files.themeJson.startsWith(`${location.origin}/`));
-    const resp = await fetch(theme.files.themeJson, {
+        /^https?:\/\//i.test(fetchUrl) &&
+        (typeof location === 'undefined' || !fetchUrl.startsWith(`${location.origin}/`));
+    const resp = await fetch(fetchUrl, {
         cache: 'no-cache',
         referrerPolicy: 'no-referrer',
         ...(isCrossOriginTheme ? { credentials: 'omit' } : {}),
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status} при скачивании JSON темы.`);
     return await resp.json();
+}
+
+/**
+ * Автоматически и тихо обновляет уже скачанные темы каталога, если для них вышла новая версия.
+ * Не переключает чужую активную тему и не меняет обои; обновляет CSS на лету, если тема сейчас активна.
+ */
+async function autoUpdateInstalledCatalogThemes({ showToastIfOpen = true } = {}) {
+    if (autoUpdatePromise) return autoUpdatePromise;
+    const s = ensureSettingsObject();
+    if (s.autoUpdateThemes === false || !catalogData?.themes?.length || busyInstalling) {
+        return 0;
+    }
+    const localNames = getLocalStThemeNames();
+    if (!localNames.length) {
+        return 0;
+    }
+
+    autoUpdatePromise = (async () => {
+        try {
+            syncDetectedLocalStThemes();
+            const localSet = new Set(getLocalStThemeNames());
+            const activeMain = getActiveStThemeName();
+            const outdated = catalogData.themes.filter(t => {
+                if (!t?.id || !t?.stThemeName || !t?.files?.themeJson) return false;
+                const inSt = localSet.has(t.stThemeName) || activeMain === t.stThemeName;
+                if (!inSt) return false;
+                const inst = uiState.installedMap?.[t.id];
+                if (!inst) return false;
+                return compareVersions(t.version, inst.version || '0.0.0') > 0;
+            });
+            if (!outdated.length) return 0;
+
+            const updatedTitles = [];
+            for (const theme of outdated) {
+                if (ensureSettingsObject().autoUpdateThemes === false) break;
+                try {
+                    const rawJson = await fetchCatalogThemeJson(theme);
+                    const savedResult = await saveStThemeWithoutApplying(rawJson, {
+                        fallbackName: theme.stThemeName || theme.title,
+                    });
+                    const savedName = typeof savedResult === 'string' ? savedResult : (savedResult?.themeName || '');
+
+                    const overlayName = getActiveChatOverlayThemeName();
+                    if (overlayName && overlayName === theme.stThemeName) {
+                        applyChatThemeOverlay(rawJson);
+                    } else if (getActiveStThemeName() === theme.stThemeName) {
+                        if (overlayName) {
+                            await syncUnderlyingMainThemeCssInCache(rawJson);
+                        } else {
+                            await refreshActiveThemeCssInPlace(rawJson);
+                        }
+                    }
+
+                    uiState.installedMap[theme.id] = {
+                        version: theme.version,
+                        stThemeName: savedName || theme.stThemeName,
+                        installedAt: new Date().toISOString(),
+                    };
+                    updatedTitles.push(theme.title || theme.stThemeName);
+                } catch (err) {
+                    console.warn(`[Тематека] Не удалось автообновить «${theme.title}»:`, err?.message || err);
+                }
+            }
+
+            if (updatedTitles.length > 0) {
+                saveSettings();
+                console.info(`[Тематека] Автоматически обновлено скачанных тем (${updatedTitles.length}): ${updatedTitles.join(', ')}`);
+                if (isOpen) {
+                    renderModal();
+                    if (showToastIfOpen) {
+                        setStatus(
+                            updatedTitles.length === 1
+                                ? `Тема «${updatedTitles[0]}» автоматически обновлена!`
+                                : `Автоматически обновлено скачанных тем: ${updatedTitles.length}`,
+                            'success'
+                        );
+                    }
+                }
+            }
+            return updatedTitles.length;
+        } finally {
+            autoUpdatePromise = null;
+        }
+    })();
+
+    return autoUpdatePromise;
 }
 
 async function resolveThemeObjectForOverlay(themeName, { catalogTheme = null, localTheme = null } = {}) {
@@ -1372,8 +1471,9 @@ function renderCardsOnlyOnSearch() {
         cards.length > 0
             ? `<div class="sttg-cards-grid">${cards.map(c => renderThemeCardHtml(c, uiState, styleLabels)).join('')}</div>`
             : `<div class="sttg-empty-box">
-                <div class="sttg-empty-icon">🔍</div>
+                <div class="sttg-empty-icon">${icoSearchSpiralSvg()}</div>
                 <h3>Ничего не нашлось под запрос</h3>
+                <p>Попробуй другой запрос или сбрось активные фильтры.</p>
                 <button type="button" class="sttg-btn sttg-btn-primary" data-sttg-act="reset-filters">Сбросить фильтры</button>
                </div>`;
     if (wrapper.firstElementChild) {
@@ -1725,6 +1825,10 @@ async function onModalClick(e) {
         case 'clear-search':
             uiState.filters.query = '';
             renderModal();
+            requestAnimationFrame(() => {
+                const inp = getModalRoot().getElementById('sttgSearchInput');
+                if (inp instanceof HTMLInputElement) inp.focus();
+            });
             break;
 
         case 'set-color':
@@ -2432,6 +2536,10 @@ function onModalInput(e) {
 
     if (target.id === 'sttgSearchInput' && target instanceof HTMLInputElement) {
         uiState.filters.query = target.value;
+        const clearBtn = target.parentElement?.querySelector('.sttg-search-clear');
+        if (clearBtn instanceof HTMLElement) {
+            clearBtn.hidden = !target.value;
+        }
         if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
         searchDebounceTimer = setTimeout(() => {
             searchDebounceTimer = null;
@@ -2485,6 +2593,12 @@ async function onModalChange(e) {
             s[settingKey] = sanitizeUrl(target.value, { allowLocalHttp: true });
         } else if (settingKey === 'notifyMode') {
             s.notifyMode = ['all', 'subscribed', 'off'].includes(target.value) ? target.value : 'all';
+        } else if (settingKey === 'autoUpdateThemes' && target instanceof HTMLInputElement) {
+            s.autoUpdateThemes = target.checked;
+            saveSettings();
+            renderModal();
+            if (s.autoUpdateThemes) void autoUpdateInstalledCatalogThemes({ showToastIfOpen: true });
+            return;
         } else if (settingKey === 'applySound' && target instanceof HTMLInputElement) {
             s.applySound = target.checked;
             saveSettings();
@@ -2643,6 +2757,10 @@ export async function openShowcase(initialTab = '') {
     backdrop.classList.add('is-open');
     if (!catalogData) {
         await loadCatalog(false);
+    } else if (Date.now() - lastCatalogLoadedAt > 5 * 60 * 1000) {
+        void loadCatalog(false);
+    } else {
+        void autoUpdateInstalledCatalogThemes({ showToastIfOpen: true });
     }
     listLocalThemes().then(list => {
         uiState.localThemes = list;
@@ -2802,6 +2920,10 @@ function mountExtensionSettingsPanel() {
                     </select>
                 </div>
 
+                <label class="checkbox_label sttg-ext-check" for="sttg_ext_autoupdate">
+                    <input id="sttg_ext_autoupdate" type="checkbox" ${s.autoUpdateThemes !== false ? 'checked' : ''} />
+                    <span>Автообновление скачанных тем</span>
+                </label>
                 <label class="checkbox_label sttg-ext-check" for="sttg_ext_anim">
                     <input id="sttg_ext_anim" type="checkbox" ${s.animations !== false ? 'checked' : ''} />
                     <span>Анимации в витрине</span>
@@ -2837,6 +2959,13 @@ function mountExtensionSettingsPanel() {
         const sel = /** @type {HTMLSelectElement} */ (e.target);
         uiState.skin = sel.value === 'bloom' ? 'bloom' : 'sketch';
         saveSettings();
+        if (isOpen) renderModal();
+    });
+    document.getElementById('sttg_ext_autoupdate')?.addEventListener('change', e => {
+        const on = /** @type {HTMLInputElement} */ (e.target).checked;
+        ensureSettingsObject().autoUpdateThemes = on;
+        saveSettings();
+        if (on) void autoUpdateInstalledCatalogThemes({ showToastIfOpen: isOpen });
         if (isOpen) renderModal();
     });
     document.getElementById('sttg_ext_anim')?.addEventListener('change', e => {
@@ -2878,6 +3007,8 @@ function syncExtensionSettingsPanel() {
     const s = uiState.settings;
     const skinSel = document.getElementById('sttg_ext_skin');
     if (skinSel instanceof HTMLSelectElement) skinSel.value = uiState.skin;
+    const autoUp = document.getElementById('sttg_ext_autoupdate');
+    if (autoUp instanceof HTMLInputElement) autoUp.checked = s.autoUpdateThemes !== false;
     const anim = document.getElementById('sttg_ext_anim');
     if (anim instanceof HTMLInputElement) anim.checked = s.animations !== false;
     const snd = document.getElementById('sttg_ext_sound');
@@ -2917,6 +3048,7 @@ async function initExtension() {
         ctx.eventSource.on(ctx.event_types.APP_READY, () => {
             mountNativeEntryPoints();
             void onStChatChanged();
+            void autoUpdateInstalledCatalogThemes({ showToastIfOpen: false });
         });
     }
     if (ctx?.eventSource && ctx?.event_types?.CHAT_CHANGED) {
@@ -2962,11 +3094,22 @@ async function initExtension() {
         const t = /** @type {HTMLElement|null} */ (e.target);
         if (t && t.id === 'themes') {
             uiState.activeStThemeName = getActiveStThemeName();
+            if (!getActiveChatOverlayThemeName() && hasUpdatedThemeInCache(uiState.activeStThemeName)) {
+                const selectedName = uiState.activeStThemeName;
+                setTimeout(() => {
+                    if (!busyInstalling && !getActiveChatOverlayThemeName() && getActiveStThemeName() === selectedName) {
+                        void applyStThemeByNameWithCache(selectedName);
+                    }
+                }, 0);
+            }
             if (isOpen) renderModal();
         }
     });
 
     await loadCatalog(false);
+    setTimeout(() => {
+        void autoUpdateInstalledCatalogThemes({ showToastIfOpen: false });
+    }, 1600);
     void onStChatChanged();
     maybeNotifyStartupNewThemes();
 }

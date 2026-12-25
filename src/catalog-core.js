@@ -1443,7 +1443,7 @@ export function renderInstalledTabHtml(catalog, state) {
                                 ${hasAnyWp ? `<button type="button" class="sttg-btn ${wpEnabled ? 'sttg-btn-secondary-strong' : 'sttg-btn-ghost'}" data-sttg-act="toggle-theme-paired-wp" data-st-theme-name="${escapeHtml(lt.stThemeName)}" title="Включить или выключить авто-смену обоев при выборе этой темы">${icoWallpaperFrameSvg()}<span>Обои: ${wpEnabled ? 'Вкл' : 'Выкл'}</span></button>` : ''}
                                 <button type="button" class="sttg-btn ${isBoundHere ? 'sttg-btn-active' : 'sttg-btn-ghost'}" data-sttg-act="toggle-chat-bind-local" data-local-id="${escapeHtml(lt.id)}" title="${isBoundHere ? 'Отвязать от чата' : 'Закрепить за текущим чатом'}">${icoBookmarkPinSvg()}<span>${isBoundHere ? 'Отвязать' : `К ${escapeHtml(chatBtnLabel)}`}</span></button>
                                 <button type="button" class="sttg-btn sttg-btn-ghost" data-sttg-act="local-edit-theme" data-local-id="${escapeHtml(lt.id)}" title="Переименовать / изменить" aria-label="Переименовать или изменить">${icoEditPenSvg()}</button>
-                                <button type="button" class="sttg-btn sttg-btn-ghost sttg-btn-danger" data-sttg-act="local-delete-theme" data-local-id="${escapeHtml(lt.id)}" title="Удалить из списка">✕</button>
+                                <button type="button" class="sttg-btn sttg-btn-ghost sttg-btn-danger" data-sttg-act="local-delete-theme" data-local-id="${escapeHtml(lt.id)}" title="Удалить из списка" aria-label="Удалить локальную тему">✕</button>
                             </div>
                         </div>`;
                     })
@@ -2164,14 +2164,12 @@ export function renderBrowseTabHtml(catalog, state, isWhatsNewTab = false) {
                 <input type="search"
                        class="sttg-search-input"
                        id="sttgSearchInput"
-                       placeholder="поиск: «потоскуем», @Sloppy, готика, неон…"
+                       placeholder="Поиск…"
                        value="${escapeHtml(filters.query)}"
-                       aria-label="Поиск тем" />
-                ${
-                    filters.query
-                        ? `<button type="button" class="sttg-search-clear" data-sttg-act="clear-search" aria-label="Очистить поиск">✕</button>`
-                        : ''
-                }
+                       autocomplete="off"
+                       spellcheck="false"
+                       aria-label="Поиск тем по названию, автору или серии" />
+                <button type="button" class="sttg-search-clear" data-sttg-act="clear-search" title="Очистить поиск" aria-label="Очистить поиск"${filters.query ? '' : ' hidden'}>✕</button>
             </div>
 
             <button type="button"
@@ -2183,14 +2181,18 @@ export function renderBrowseTabHtml(catalog, state, isWhatsNewTab = false) {
                 <span class="sttg-mf-caret" aria-hidden="true">${mobileFiltersOpen ? '▴' : '▾'}</span>
             </button>
 
+            <span class="sttg-search-row-sep" aria-hidden="true"></span>
+
             <div class="sttg-sort-bar" role="group" aria-label="Сортировка">
-                <span class="sttg-filter-group-label">сортировка:</span>
-                ${visibleSortOptions
-                    .map(o => {
-                        const on = filters.sortBy === o.id;
-                        return `<button type="button" class="sttg-sort-chip${on ? ' is-on' : ''}" data-sttg-act="set-sort" data-sort="${escapeHtml(o.id)}" aria-pressed="${on ? 'true' : 'false'}">${on ? '<span class="sttg-sort-ring" aria-hidden="true"></span>' : ''}<span>${escapeHtml(o.label)}</span></button>`;
-                    })
-                    .join('')}
+                <div class="sttg-sort-items">
+                    <span class="sttg-filter-group-label">сортировка:</span>
+                    ${visibleSortOptions
+                        .map(o => {
+                            const on = filters.sortBy === o.id;
+                            return `<button type="button" class="sttg-sort-chip${on ? ' is-on' : ''}" data-sttg-act="set-sort" data-sort="${escapeHtml(o.id)}" aria-pressed="${on ? 'true' : 'false'}">${on ? '<span class="sttg-sort-ring" aria-hidden="true"></span>' : ''}<span>${escapeHtml(o.label)}</span></button>`;
+                        })
+                        .join('')}
+                </div>
                 <button type="button"
                         class="sttg-tog sttg-expand-toggle${filters.expandSeries ? ' is-on' : ''}"
                         data-sttg-act="toggle-expand-series"
@@ -2291,6 +2293,7 @@ export function detectCatalogUrlPreset(primaryUrl = '') {
  * Панель настроек витрины: поведение и уведомления, оформление, источник каталога.
  */
 export function renderSettingsPanelHtml(settings = {}, skin = 'sketch', installWallpapers = true) {
+    const autoUpdateOn = settings.autoUpdateThemes !== false;
     const animOn = settings.animations !== false;
     const soundOn = settings.applySound !== false;
     const statsOn = settings.statsEnabled !== false;
@@ -2324,6 +2327,7 @@ export function renderSettingsPanelHtml(settings = {}, skin = 'sketch', installW
         <div class="sttg-settings-grid">
             <div class="sttg-settings-col">
                 <h4 class="sttg-settings-col-title">Поведение и уведомления</h4>
+                ${switchRow('sttgSetAutoUpdate', 'data-sttg-setting="autoUpdateThemes"', autoUpdateOn, 'Автообновление скачанных тем', 'Тихо обновлять установленные темы при выходе апдейтов')}
                 ${switchRow('sttgSetSound', 'data-sttg-setting="applySound"', soundOn, 'Звук при смене темы', 'Тихий перезвон после применения')}
                 ${switchRow('sttgSetStats', 'data-sttg-setting="statsEnabled"', statsOn, 'Счётчики лайков и скачиваний', 'Анонимная статистика на карточках и в деталях')}
                 ${switchRow('sttgSetAnim', 'data-sttg-setting="animations"', animOn, 'Анимации витрины', 'Рисовашки, подлёты карточек и плавные переходы')}
@@ -2387,7 +2391,11 @@ export function renderFullShowcaseHtml(catalog, state) {
     const tab = state.activeTab && state.activeTab !== 'submit' ? state.activeTab : 'showcase';
     const allThemes = Array.isArray(catalog?.themes) ? catalog.themes : [];
     const unreadCount = allThemes.filter(t => t.isNew && !state.seenIds.has(t.id)).length;
-    const installedCount = allThemes.filter(t => Boolean(state.installedMap[t.id])).length + (Array.isArray(state.localThemes) ? state.localThemes.length : 0);
+    const localThemeNames = Array.isArray(state.stThemeNamesList) ? state.stThemeNamesList : [];
+    const installedCatalogCount = allThemes.filter(
+        t => Boolean(state.installedMap?.[t.id]) && (!localThemeNames.length || localThemeNames.includes(t.stThemeName) || state.activeStThemeName === t.stThemeName)
+    ).length;
+    const installedCount = installedCatalogCount + (Array.isArray(state.localThemes) ? state.localThemes.length : 0);
     const wallpapersCount = Array.isArray(state.stBackgroundsList) ? state.stBackgroundsList.length : 0;
     const authorsCount = Array.isArray(catalog?.authors) ? catalog.authors.length : 0;
     const chatInfo = state.chatInfo || { isOpenChat: Boolean(state.activeChatKey), chatKey: String(state.activeChatKey || ''), characterKey: '', characterName: '' };
@@ -2479,7 +2487,7 @@ export function renderFullShowcaseHtml(catalog, state) {
         </header>
 
         <main class="sttg-main-sheet">
-            ${state.statusBanner ? `<div class="sttg-status-toast sttg-status-${['info', 'success', 'error'].includes(state.statusBanner.kind) ? state.statusBanner.kind : 'info'}">${escapeHtml(state.statusBanner.text)}</div>` : ''}
+            ${state.statusBanner ? `<div class="sttg-status-toast sttg-status-${['info', 'success', 'error'].includes(state.statusBanner.kind) ? state.statusBanner.kind : 'info'}" role="status" aria-live="polite">${escapeHtml(state.statusBanner.text)}</div>` : ''}
             ${tabBodyHtml}
             <footer class="sttg-footer-bar">
                 <span class="sttg-footer-brand">Тематека · Themateka</span>

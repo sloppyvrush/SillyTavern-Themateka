@@ -2307,4 +2307,73 @@ test('36. sanitizeThemeCss сохраняет scroll-behavior/overscroll-behavio
     assert.ok(evilStart.css.includes('--blocked-behavior:'));
 });
 
+test('37. Компактный поиск и ровная сортировка, плавающий тост, контраст bloom и автообновление скачанных тем', () => {
+    const rawCat = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8'));
+    const cat = normalizeCatalog(rawCat, './');
+
+    // 1. Компактный поиск: placeholder="Поиск…", разделитель .sttg-search-row-sep, .sttg-sort-items, живой .sttg-search-clear
+    const browseEmpty = renderBrowseTabHtml(cat, {
+        mode: 'st',
+        skin: 'sketch',
+        filters: createDefaultFilters(),
+        installedMap: {},
+        cardFrameMap: {},
+        activeStThemeName: '',
+        seenIds: new Set(),
+        settings: { statsEnabled: true },
+    });
+    assert.ok(browseEmpty.includes('placeholder="Поиск…"'), 'Плейсхолдер поиска должен быть компактным «Поиск…»');
+    assert.ok(browseEmpty.includes('class="sttg-search-row-sep"'), 'Между поиском и сортировкой должен быть разделитель .sttg-search-row-sep');
+    assert.ok(browseEmpty.includes('class="sttg-sort-items"'), 'Сортировка должна быть сгруппирована в .sttg-sort-items');
+    assert.ok(/class="sttg-search-clear"[^>]*\bhidden\b/.test(browseEmpty), 'При пустом поиске кнопка очистки .sttg-search-clear должна быть в DOM с hidden');
+
+    const browseWithQuery = renderBrowseTabHtml(cat, {
+        mode: 'st',
+        skin: 'sketch',
+        filters: Object.assign(createDefaultFilters(), { query: 'Аркан' }),
+        installedMap: {},
+        cardFrameMap: {},
+        activeStThemeName: '',
+        seenIds: new Set(),
+        settings: { statsEnabled: true },
+    });
+    assert.ok(browseWithQuery.includes('class="sttg-search-clear"') && !/class="sttg-search-clear"[^>]*\bhidden\b/.test(browseWithQuery), 'При непустом поиске .sttg-search-clear должна быть видимой');
+
+    // 2. В src/sketch-ui.js нет висящей линии ['.sttg-search-box', 'line']
+    const sketchUiSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'sketch-ui.js'), 'utf8');
+    assert.equal(sketchUiSrc.includes("['.sttg-search-box', 'line']"), false, 'В src/sketch-ui.js не должно быть [\'sttg-search-box\', \'line\']');
+
+    // 3. Тумблер «Автообновление скачанных тем» в настройках (включён по умолчанию)
+    const setDefaultHtml = renderSettingsPanelHtml({}, 'sketch', true);
+    assert.ok(setDefaultHtml.includes('data-sttg-setting="autoUpdateThemes"'), 'В настройках должен быть тумблер autoUpdateThemes');
+    assert.ok(/data-sttg-setting="autoUpdateThemes"\s+checked/.test(setDefaultHtml), 'Автообновление тем должно быть включено по умолчанию');
+    assert.ok(setDefaultHtml.includes('Автообновление скачанных тем'));
+
+    const setOffHtml = renderSettingsPanelHtml({ autoUpdateThemes: false }, 'sketch', true);
+    assert.equal(/data-sttg-setting="autoUpdateThemes"\s+checked/.test(setOffHtml), false, 'При autoUpdateThemes: false тумблер должен быть выключен');
+
+    // 4. Фоновое автообновление, ?v= cache-busting, 0 сырых 🔍 в index.js и кэш-экспорты в src/st-bridge.js
+    const indexSrc = fs.readFileSync(path.join(REPO_ROOT, 'index.js'), 'utf8');
+    assert.ok(indexSrc.includes('autoUpdateThemes: true'), 'В defaultSettings() должно быть autoUpdateThemes: true');
+    assert.ok(indexSrc.includes('async function autoUpdateInstalledCatalogThemes('), 'В index.js должна быть функция autoUpdateInstalledCatalogThemes');
+    assert.ok(indexSrc.includes('?v=') || indexSrc.includes("'}v=${encodeURIComponent") || indexSrc.includes('v=${encodeURIComponent(theme.version)}'), 'fetchCatalogThemeJson должен добавлять ?v= cache-busting');
+    assert.equal(indexSrc.includes('🔍'), false, 'В index.js не должно быть сырого эмодзи 🔍');
+
+    const bridgeSrc = fs.readFileSync(path.join(REPO_ROOT, 'src', 'st-bridge.js'), 'utf8');
+    assert.ok(bridgeSrc.includes('export function hasUpdatedThemeInCache('));
+    assert.ok(bridgeSrc.includes('export async function syncUnderlyingMainThemeCssInCache('));
+
+    // 5. Плавающий тост и bloom-контраст в style.css, баланс {}, 0 BOM и паритет src/ === site/lib/
+    const styleCss = fs.readFileSync(path.join(REPO_ROOT, 'style.css'), 'utf8');
+    assert.ok(styleCss.includes('.sttg-shell .sttg-status-toast') && styleCss.includes('z-index: 55 !important;') && styleCss.includes('top: auto !important;'));
+    assert.ok(styleCss.includes('.sttg-shell[data-sttg-skin="bloom"] .sttg-filters-panel .sttg-sort-chip.is-on'));
+    assert.equal(checkCssBracesBalance(styleCss).balanced, true, 'Скобки {} в style.css должны быть сбалансированы');
+
+    for (const mod of ['catalog-core.js', 'security.js']) {
+        const a = fs.readFileSync(path.join(REPO_ROOT, 'src', mod));
+        const b = fs.readFileSync(path.join(REPO_ROOT, 'site', 'lib', mod));
+        assert.equal(Buffer.compare(a, b), 0, `Байт-в-байт несовпадение: src/${mod} !== site/lib/${mod}`);
+    }
+});
+
 console.log(`\nВСЕ ТЕСТЫ ПРОЙДЕНЫ УСПЕШНО: ${passed}/${passed}!`);
