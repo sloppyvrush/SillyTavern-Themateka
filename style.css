@@ -8501,3 +8501,364 @@ body #sttgWebApp .sttg-shell[data-sttg-skin="sketch"] input.sttg-search-input,
         transition: none !important;
     }
 }
+
+/* =====================================================================
+   v13: плавающая кнопка закрытия при скролле, общий переключатель ПК/Моб
+   и горизонтальная свайп-карусель превью без мигания и скачков высоты
+   ===================================================================== */
+
+/* 1. Плавающий кружок закрытия (.sttg-float-close / .sttg-close-float) */
+.sttg-float-close {
+    position: sticky;
+    top: max(10px, env(safe-area-inset-top, 10px));
+    z-index: 54;
+    height: 0 !important;
+    min-height: 0 !important;
+    max-height: 0 !important;
+    flex: 0 0 0px !important;
+    width: 100%;
+    margin: 0 !important;
+    padding: 0 12px !important;
+    overflow: visible !important;
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    pointer-events: none;
+}
+
+.sttg-shell .sttg-close-float {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 999px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.76) translateY(-4px);
+    pointer-events: none;
+    cursor: pointer;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.2s ease, color 0.16s ease;
+}
+
+.sttg-shell .sttg-close-float svg,
+.sttg-shell .sttg-close-float .sttg-sketch-ctrl-svg {
+    width: 40px !important;
+    height: 40px !important;
+    display: block;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-close-float {
+    color: #f4ede6 !important;
+    --sttg-ctrl-fill: rgba(24, 17, 30, 0.94);
+    --sttg-ctrl-stroke: rgba(242, 167, 189, 0.65);
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-close-float:hover {
+    color: #fff6fa !important;
+    --sttg-ctrl-fill: rgba(44, 24, 48, 0.96);
+    --sttg-ctrl-stroke: rgba(242, 167, 189, 0.95);
+}
+
+.sttg-shell[data-sttg-skin="bloom"] .sttg-close-float {
+    color: #22201e !important;
+    --sttg-ctrl-fill: rgba(252, 249, 242, 0.96);
+    --sttg-ctrl-stroke: rgba(34, 32, 30, 0.55);
+    filter: drop-shadow(0 6px 14px rgba(34, 26, 18, 0.24));
+}
+
+.sttg-shell[data-sttg-skin="bloom"] .sttg-close-float:hover {
+    color: #141210 !important;
+    --sttg-ctrl-fill: #fdf8ee;
+    --sttg-ctrl-stroke: #eb5e91;
+}
+
+.sttg-shell.is-head-gone .sttg-close-float {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    pointer-events: auto;
+}
+
+/* 2. Общий переключатель [ПК | Моб] в панели поиска */
+.sttg-global-frame-toggle {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    height: 34px;
+    padding: 2px;
+    gap: 2px;
+    border-radius: 10px 8px 11px 9px;
+    white-space: nowrap;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-global-frame-toggle {
+    background: rgba(244, 237, 230, 0.06);
+    box-shadow: inset 0 0 0 1px rgba(242, 167, 189, 0.3);
+}
+
+.sttg-shell[data-sttg-skin="bloom"] .sttg-global-frame-toggle {
+    background: #ebe2d2;
+    border: 1px solid rgba(42, 36, 30, 0.24);
+    border-radius: 999px;
+}
+
+.sttg-global-frame-btn {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 4px;
+    height: 100%;
+    padding: 0 9px !important;
+    border: 0 !important;
+    border-radius: 8px !important;
+    background: transparent !important;
+    font-family: var(--sttg-font-sans) !important;
+    font-size: 12px !important;
+    font-weight: 600 !important;
+    line-height: 1 !important;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+}
+
+.sttg-global-frame-btn svg,
+.sttg-global-frame-btn .sttg-ui-ico {
+    width: 14px;
+    height: 14px;
+    display: block;
+    flex: 0 0 14px;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-global-frame-btn {
+    color: rgba(244, 237, 230, 0.72) !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-global-frame-btn:hover:not(.is-on) {
+    color: #f4ede6 !important;
+    background: rgba(244, 237, 230, 0.08) !important;
+}
+
+.sttg-shell[data-sttg-skin="sketch"] .sttg-global-frame-btn.is-on {
+    background: #f2a7bd !important;
+    color: #2a1626 !important;
+}
+
+.sttg-shell[data-sttg-skin="bloom"] .sttg-global-frame-btn {
+    color: #4f463d !important;
+    border-radius: 999px !important;
+}
+
+.sttg-shell[data-sttg-skin="bloom"] .sttg-global-frame-btn:hover:not(.is-on) {
+    color: #1c1917 !important;
+    background: rgba(42, 36, 30, 0.07) !important;
+}
+
+.sttg-shell[data-sttg-skin="bloom"] .sttg-global-frame-btn.is-on {
+    background: #eb5e91 !important;
+    color: #ffffff !important;
+}
+
+@media (max-width: 720px) {
+    .sttg-filters-panel,
+    .sttg-shell[data-sttg-skin="sketch"] .sttg-filters-panel {
+        padding: 10px 10px !important;
+        gap: 8px !important;
+    }
+
+    .sttg-filters-panel .sttg-search-row {
+        gap: 6px !important;
+    }
+
+    .sttg-filters-panel .sttg-search-box {
+        min-width: 96px !important;
+        height: 36px !important;
+    }
+
+    .sttg-filters-panel input.sttg-search-input,
+    #sttgModalBackdrop .sttg-shell input.sttg-search-input,
+    body #sttgModalBackdrop .sttg-shell input.sttg-search-input,
+    body #sttgWebApp .sttg-shell input.sttg-search-input {
+        padding: 0 24px 0 29px !important;
+    }
+
+    .sttg-filters-panel .sttg-search-icon {
+        left: 8px;
+    }
+
+    .sttg-global-frame-toggle {
+        height: 36px;
+        gap: 1px;
+    }
+
+    .sttg-global-frame-btn {
+        padding: 0 6px !important;
+        gap: 3px;
+        font-size: 11px !important;
+    }
+
+    .sttg-global-frame-btn svg,
+    .sttg-global-frame-btn .sttg-ui-ico {
+        width: 13px;
+        height: 13px;
+        flex: 0 0 13px;
+    }
+
+    .sttg-shell .sttg-mobile-filters-toggle {
+        min-height: 36px !important;
+        padding: 0 8px !important;
+        gap: 4px !important;
+        font-size: 12px !important;
+    }
+}
+
+/* 3. Горизонтальная свайп-карусель превью карточки (.sttg-card-media.has-carousel) */
+.sttg-card-media.has-carousel,
+.sttg-card-media.has-carousel.is-mobile-frame,
+.sttg-card-media.has-carousel.is-desktop-frame {
+    display: block !important;
+    padding: 0 !important;
+    height: 204px !important;
+    min-height: 204px !important;
+    max-height: 204px !important;
+    background: #140f1c !important;
+    overflow: hidden !important;
+}
+
+.sttg-shell[data-sttg-skin="bloom"] .sttg-card-media.has-carousel,
+.sttg-shell[data-sttg-skin="bloom"] .sttg-card-media.has-carousel.is-mobile-frame,
+.sttg-shell[data-sttg-skin="bloom"] .sttg-card-media.has-carousel.is-desktop-frame {
+    height: 194px !important;
+    min-height: 194px !important;
+    max-height: 194px !important;
+}
+
+@media (max-width: 820px) {
+    .sttg-card-media.has-carousel,
+    .sttg-card-media.has-carousel.is-mobile-frame,
+    .sttg-card-media.has-carousel.is-desktop-frame,
+    .sttg-shell[data-sttg-skin="bloom"] .sttg-card-media.has-carousel,
+    .sttg-shell[data-sttg-skin="bloom"] .sttg-card-media.has-carousel.is-mobile-frame,
+    .sttg-shell[data-sttg-skin="bloom"] .sttg-card-media.has-carousel.is-desktop-frame {
+        height: auto !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        aspect-ratio: 4 / 3 !important;
+    }
+}
+
+.sttg-card-carousel {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    touch-action: pan-x pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+
+.sttg-card-carousel::-webkit-scrollbar {
+    display: none;
+}
+
+.sttg-card-slide {
+    position: relative;
+    flex: 0 0 100%;
+    width: 100%;
+    height: 100%;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    overflow: hidden;
+}
+
+.sttg-card-slide.is-desktop-slide .sttg-card-media-click {
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.sttg-card-slide.is-desktop-slide .sttg-card-img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: center top !important;
+    border-radius: 0 !important;
+}
+
+.sttg-card-slide.is-mobile-slide {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 10px;
+    background: #140f1c;
+}
+
+.sttg-card-slide.is-mobile-slide .sttg-card-media-click {
+    position: relative !important;
+    z-index: 1 !important;
+    width: auto !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+.sttg-card-phone-bezel {
+    height: 100%;
+    aspect-ratio: 9 / 16;
+    max-width: 100%;
+    padding: 3px;
+    border-radius: 14px;
+    background: #120d18;
+    border: 1px solid rgba(244, 237, 230, 0.28);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    overflow: hidden;
+}
+
+.sttg-card-phone-bezel .sttg-card-img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: cover !important;
+    object-position: top center !important;
+    border-radius: 11px !important;
+    border: 0 !important;
+    box-shadow: none !important;
+}
+
+.sttg-shell .sttg-close-float:focus-visible,
+.sttg-shell .sttg-global-frame-btn:focus-visible {
+    outline: 2px solid rgba(242, 167, 189, 0.85) !important;
+    outline-offset: 2px !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sttg-shell .sttg-close-float,
+    .sttg-global-frame-btn {
+        transition: none !important;
+    }
+}

@@ -2376,4 +2376,65 @@ test('37. Компактный поиск и ровная сортировка, 
     }
 });
 
+test('38. Плавающий крестик (.sttg-close-float), общий переключатель ПК/Моб и свайп-карусель превью в расширении (без изменений web)', () => {
+    const rawCat = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'site', 'catalog.json'), 'utf8'));
+    const cat = normalizeCatalog(rawCat, './');
+    const baseState = {
+        activeTab: 'showcase',
+        sourcePanelOpen: false,
+        detailThemeId: '',
+        detailFrame: 'desktop',
+        installWallpapers: true,
+        filters: createDefaultFilters(),
+        selectedVariantBySeries: {},
+        globalPreviewFrame: 'desktop',
+        cardFrameMap: {},
+        activeStThemeName: '',
+        installedMap: {},
+        seenIds: new Set(),
+        subscribedAuthors: new Set(),
+        settings: { statsEnabled: true },
+        statusBanner: null,
+        submitDraft: { styles: ['art'], colors: ['dark'] },
+    };
+
+    // 1. В mode: 'st' (оба скина) есть плавающий крестик и общий переключатель ПК/Моб; в mode: 'web' — нет
+    for (const skin of ['sketch', 'bloom']) {
+        const stHtml = renderFullShowcaseHtml(cat, Object.assign({}, baseState, { mode: 'st', skin }));
+        assert.ok(stHtml.includes('class="sttg-float-close"') && stHtml.includes('class="sttg-close-float"'), `В st/${skin} должен быть плавающий крестик`);
+        assert.ok(stHtml.includes('class="sttg-global-frame-toggle"') && stHtml.includes('data-sttg-act="set-global-frame"'), `В st/${skin} должен быть общий переключатель ПК/Моб`);
+        assert.ok(stHtml.includes('data-slide-frame="desktop"') && stHtml.includes('data-slide-frame="mobile"'), `В st/${skin} должны рендериться оба слайда карусели`);
+    }
+
+    const webHtml = renderFullShowcaseHtml(cat, Object.assign({}, baseState, { mode: 'web', skin: 'bloom' }));
+    assert.equal(webHtml.includes('sttg-float-close'), false, 'На сайте (mode: web) плавающего крестика быть не должно');
+    assert.equal(webHtml.includes('sttg-global-frame-toggle'), false, 'На сайте (mode: web) общего переключателя ПК/Моб быть не должно');
+    assert.equal(webHtml.includes('sttg-card-carousel'), false, 'На сайте (mode: web) свайп-карусели быть не должно');
+
+    // 2. Двухпревью-карточки по умолчанию открываются на ПК, а с globalPreviewFrame: 'mobile' — на Моб
+    const dualTheme = cat.themes.find(t => t.id === 'potoskuem-red');
+    assert.ok(dualTheme, 'Должна быть тема potoskuem-red с двумя превью');
+    const dualCard = { kind: 'single', cardKey: dualTheme.id, seriesId: '', variants: [dualTheme], activeTheme: dualTheme };
+
+    const defaultDeskHtml = renderThemeCardHtml(dualCard, Object.assign({}, baseState, { mode: 'st', skin: 'sketch' }));
+    assert.ok(defaultDeskHtml.includes('sttg-card-media has-carousel is-desktop-frame'), 'По умолчанию карточка с двумя превью должна быть в is-desktop-frame');
+    assert.ok(defaultDeskHtml.includes('data-slide-frame="desktop"') && defaultDeskHtml.includes('data-slide-frame="mobile"'));
+
+    const globalMobHtml = renderThemeCardHtml(dualCard, Object.assign({}, baseState, { mode: 'st', skin: 'sketch', globalPreviewFrame: 'mobile' }));
+    assert.ok(globalMobHtml.includes('sttg-card-media has-carousel is-mobile-frame'), 'С globalPreviewFrame: mobile карточка должна рендериться в is-mobile-frame');
+
+    // 3. Проверка сброса на ПК в openShowcase() и in-place переключения в index.js
+    const indexSrc = fs.readFileSync(path.join(REPO_ROOT, 'index.js'), 'utf8');
+    assert.ok(indexSrc.includes("globalPreviewFrame: 'desktop'"));
+    assert.ok(indexSrc.includes("case 'set-global-frame':"));
+    assert.ok(indexSrc.includes('function syncFloatingCloseVisibility('));
+    assert.ok(indexSrc.includes('function scrollCardCarouselToFrame('));
+
+    // 4. Проверка баланса скобок CSS и наличия v13 правил
+    const styleCss = fs.readFileSync(path.join(REPO_ROOT, 'style.css'), 'utf8');
+    assert.ok(styleCss.includes('.sttg-shell.is-head-gone .sttg-close-float'));
+    assert.ok(styleCss.includes('.sttg-card-carousel'));
+    assert.equal(checkCssBracesBalance(styleCss).balanced, true, 'Скобки {} в style.css должны быть сбалансированы');
+});
+
 console.log(`\nВСЕ ТЕСТЫ ПРОЙДЕНЫ УСПЕШНО: ${passed}/${passed}!`);

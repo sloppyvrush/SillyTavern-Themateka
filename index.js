@@ -147,6 +147,7 @@ const uiState = {
     installWallpapers: true,
     filters: createDefaultFilters(),
     selectedVariantBySeries: {},
+    globalPreviewFrame: 'desktop',
     cardFrameMap: {},
     activeStThemeName: '',
     activeStBackgroundName: '',
@@ -1344,8 +1345,154 @@ function ensureModalBackdrop() {
     backdrop.addEventListener('input', onModalInput);
     backdrop.addEventListener('change', onModalChange);
     bindDetailMediaSwipe(backdrop);
+    bindShowcaseScrollAndCarousels(backdrop);
 
     return backdrop;
+}
+
+function prefersReducedMotion() {
+    try {
+        return Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches || uiState.settings?.animations === false);
+    } catch {
+        return uiState.settings?.animations === false;
+    }
+}
+
+function prewarmCardMobileImages(cardEl) {
+    if (!cardEl) return;
+    cardEl.querySelectorAll('.is-mobile-slide img').forEach(img => {
+        if (img.loading === 'lazy') img.loading = 'eager';
+        if (typeof img.decode === 'function' && !img.complete) {
+            img.decode().catch(() => {});
+        }
+    });
+}
+
+function prewarmAllDualCards(root) {
+    if (!root) return;
+    const run = () => {
+        root.querySelectorAll('.sttg-card .sttg-card-carousel').forEach(track => {
+            const cardEl = track.closest('.sttg-card');
+            if (cardEl) prewarmCardMobileImages(cardEl);
+        });
+    };
+    if (typeof window.requestIdleCallback === 'function') {
+        window.requestIdleCallback(run, { timeout: 600 });
+    } else {
+        setTimeout(run, 120);
+    }
+}
+
+function syncCardFrameDomState(cardEl, frame) {
+    if (!cardEl) return;
+    const next = frame === 'mobile' ? 'mobile' : 'desktop';
+    const mediaEl = cardEl.querySelector('.sttg-card-media');
+    if (mediaEl) {
+        mediaEl.classList.toggle('is-mobile-frame', next === 'mobile');
+        mediaEl.classList.toggle('is-desktop-frame', next !== 'mobile');
+    }
+    cardEl.querySelectorAll('.sttg-frame-btn').forEach(btn => {
+        const isMatch = (btn.getAttribute('data-frame') === 'mobile' ? 'mobile' : 'desktop') === next;
+        btn.classList.toggle('is-on', isMatch);
+        btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+    });
+}
+
+function scrollCardCarouselToFrame(cardEl, frame, { smooth = false } = {}) {
+    if (!cardEl) return;
+    const track = cardEl.querySelector('.sttg-card-carousel');
+    if (!track) return;
+    const next = frame === 'mobile' ? 'mobile' : 'desktop';
+    prewarmCardMobileImages(cardEl);
+    syncCardFrameDomState(cardEl, next);
+    const width = track.clientWidth;
+    const targetLeft = next === 'mobile' ? width : 0;
+    const useSmooth = Boolean(smooth && !prefersReducedMotion() && width > 0);
+    track.dataset.progUntil = String(Date.now() + (useSmooth ? 420 : 80));
+    if (useSmooth && typeof track.scrollTo === 'function') {
+        track.scrollTo({ left: targetLeft, behavior: 'smooth' });
+    } else {
+        track.scrollLeft = targetLeft;
+    }
+}
+
+function syncCarouselScrollPositions(root) {
+    if (!root) return;
+    const tracks = root.querySelectorAll('.sttg-card-carousel');
+    if (!tracks.length) return;
+    let needsRetry = false;
+    tracks.forEach(track => {
+        const mediaEl = track.closest('.sttg-card-media');
+        const wantMobile = Boolean(mediaEl?.classList.contains('is-mobile-frame'));
+        const w = track.clientWidth;
+        if (wantMobile && w === 0) {
+            needsRetry = true;
+            return;
+        }
+        track.dataset.progUntil = String(Date.now() + 80);
+        track.scrollLeft = wantMobile ? w : 0;
+    });
+    if (needsRetry && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+            root.querySelectorAll('.sttg-card-carousel').forEach(track => {
+                const mediaEl = track.closest('.sttg-card-media');
+                const wantMobile = Boolean(mediaEl?.classList.contains('is-mobile-frame'));
+                track.dataset.progUntil = String(Date.now() + 80);
+                track.scrollLeft = wantMobile ? track.clientWidth : 0;
+            });
+        });
+    }
+    prewarmAllDualCards(root);
+}
+
+function syncFloatingCloseVisibility(backdrop) {
+    if (!backdrop) return;
+    const shell = backdrop.querySelector('.sttg-shell');
+    if (!shell) return;
+    const headerClose = shell.querySelector('.sttg-header .sttg-close-modal-btn');
+    if (uiState.mode !== 'st' || uiState.detailThemeId || !headerClose) {
+        shell.classList.remove('is-head-gone');
+        return;
+    }
+    const shellRect = shell.getBoundingClientRect();
+    const closeRect = headerClose.getBoundingClientRect();
+    const gone = closeRect.height > 0 && closeRect.bottom <= shellRect.top + 10;
+    shell.classList.toggle('is-head-gone', gone);
+}
+
+function bindShowcaseScrollAndCarousels(backdrop) {
+    let floatRaf = 0;
+    const trackRafMap = new WeakMap();
+
+    backdrop.addEventListener(
+        'scroll',
+        e => {
+            const target = e.target;
+            if (target instanceof Element && target.classList.contains('sttg-card-carousel')) {
+                if (trackRafMap.get(target)) return;
+                const rafId = requestAnimationFrame(() => {
+                    trackRafMap.delete(target);
+                    const w = target.clientWidth;
+                    if (w <= 0) return;
+                    const frame = target.scrollLeft >= w * 0.5 ? 'mobile' : 'desktop';
+                    const cardEl = target.closest('.sttg-card');
+                    syncCardFrameDomState(cardEl, frame);
+                    if (Date.now() > Number(target.dataset.progUntil || 0)) {
+                        const cardKey = target.getAttribute('data-card-carousel') || cardEl?.getAttribute('data-card-key') || '';
+                        if (cardKey) uiState.cardFrameMap[cardKey] = frame;
+                    }
+                });
+                trackRafMap.set(target, rafId);
+                return;
+            }
+            if (floatRaf) return;
+            floatRaf = requestAnimationFrame(() => {
+                floatRaf = 0;
+                syncFloatingCloseVisibility(backdrop);
+            });
+        },
+        { capture: true, passive: true }
+    );
 }
 
 function stepDetailMedia(delta) {
@@ -1411,6 +1558,8 @@ function renderModal() {
     decorateSketchShell(backdrop);
     ensureSketchDefsInWall(getModalRoot(), getModalWall());
     restoreScroll(backdrop, scrolls);
+    syncCarouselScrollPositions(backdrop);
+    syncFloatingCloseVisibility(backdrop);
 }
 
 /**
@@ -1420,6 +1569,7 @@ function renderModal() {
  */
 function scrollKey(el, root) {
     if (el === root) return ':root';
+    if (el.classList?.contains('sttg-card-carousel')) return '';
     const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).find(c => c.startsWith('sttg-')) : '';
     return cls ? `.${cls}` : '';
 }
@@ -1480,6 +1630,7 @@ function renderCardsOnlyOnSearch() {
         grid.replaceWith(wrapper.firstElementChild);
     }
     decorateSketchShell(backdrop);
+    syncCarouselScrollPositions(backdrop);
 }
 
 function updateLiveSubmitPreview() {
@@ -2343,8 +2494,35 @@ async function onModalClick(e) {
             const frame = actEl.getAttribute('data-frame') === 'mobile' ? 'mobile' : 'desktop';
             if (cardKey) {
                 uiState.cardFrameMap[cardKey] = frame;
-                renderModal();
+                const cardEl = actEl.closest('.sttg-card');
+                if (cardEl?.querySelector('.sttg-card-carousel')) {
+                    scrollCardCarouselToFrame(cardEl, frame, { smooth: true });
+                } else {
+                    renderModal();
+                }
             }
+            break;
+        }
+
+        case 'set-global-frame': {
+            const nextFrame = actEl.getAttribute('data-frame') === 'mobile' ? 'mobile' : 'desktop';
+            uiState.globalPreviewFrame = nextFrame;
+            uiState.cardFrameMap = {};
+            const modalRoot = getModalRoot();
+            const backdrop = modalRoot?.getElementById?.('sttgModalBackdrop');
+            if (!backdrop) break;
+            backdrop.querySelectorAll('.sttg-global-frame-btn').forEach(btn => {
+                const isMatch = (btn.getAttribute('data-frame') === 'mobile' ? 'mobile' : 'desktop') === nextFrame;
+                btn.classList.toggle('is-on', isMatch);
+                btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+            });
+            const vh = window.innerHeight || 900;
+            backdrop.querySelectorAll('.sttg-card').forEach(cardEl => {
+                if (!cardEl.querySelector('.sttg-card-carousel')) return;
+                const rect = cardEl.getBoundingClientRect();
+                const nearViewport = rect.bottom >= -120 && rect.top <= vh + 120;
+                scrollCardCarouselToFrame(cardEl, nextFrame, { smooth: nearViewport });
+            });
             break;
         }
 
@@ -2745,6 +2923,8 @@ export async function openShowcase(initialTab = '') {
     if (!stateHydrated) hydrateStateFromSettings();
     else ensureSettingsObject();
     if (initialTab) uiState.activeTab = initialTab;
+    uiState.globalPreviewFrame = 'desktop';
+    uiState.cardFrameMap = {};
     uiState.chatInfo = getCurrentChatInfo();
     uiState.activeChatKey = uiState.chatInfo.chatKey;
     isOpen = true;
